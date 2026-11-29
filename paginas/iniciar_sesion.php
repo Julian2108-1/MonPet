@@ -6,22 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MonPet - Iniciar Sesión</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <link rel="stylesheet" href="../css/estilo_inicio_sesion.css" />
+  <link rel="stylesheet" href="../css/estilo_inicio_sesion.css?v=20261128-4" />
+  <link rel="stylesheet" href="../css/componentes_compartidos.css" />
+  <link rel="stylesheet" href="../css/footer_compartido.css" />
 </head>
 
 <body>
   <header>
     <div class="contenedor-logo">
-      <div class="icono-logo">
-        <i class="fa-solid fa-paw"></i>
-      </div>
-      <div class="texto-logo">
-        <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
-        <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart"></i></p>
-      </div>
+      <a href="../index.php" aria-label="Ir al inicio de MonPet">
+        <div class="icono-logo">
+          <i class="fa-solid fa-paw" aria-hidden="true"></i>
+        </div>
+        <div class="texto-logo">
+          <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
+          <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart" aria-hidden="true"></i></p>
+        </div>
+      </a>
     </div>
-    <div class="accion-navegacion">
-      <a href="#" class="boton-secundario"><i class="fa-solid fa-arrow-left"></i>Volver al inicio</a>
+    <div class="accion-navegacion" aria-label="Acciones de navegación">
+      <a href="../index.php" class="boton-secundario"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver al inicio</a>
+      <a href="registrarse.php" class="boton-secundario-reg">Registrarse</a>
     </div>
   </header>
   
@@ -84,7 +89,7 @@
                 <span class="custom-checkbox"></span>
                 Recordarme
               </label>
-              <a href="#" class="forgot-link">¿Olvidaste tu contraseña?</a>
+              <a href="no_disponible.php?seccion=recuperar-contrasena" class="forgot-link">¿Olvidaste tu contraseña?</a>
             </div>
             <button type="submit" name="botingresar" class="boton-primario">
               Iniciar sesion <i class="fa-solid fa-arrow-right"></i>
@@ -99,11 +104,16 @@
           </div>
           <div class="pie-formulario">
             <span>¿No tienes una cuenta?</span>
-            <a href="#" class="register-link">Crear cuenta <span><i class="fa-solid fa-arrow-right"></i></span></a>
+            <a href="registrarse.php" class="register-link">Crear cuenta <span><i class="fa-solid fa-arrow-right"></i></span></a>
           </div>
         </div>
       </section>
   </main>
+  <footer class="footer footer-solo-legal">
+    <div class="footer-inferior">
+      <p>© <?= date('Y') ?> MonPet. Todos los derechos reservados.</p>
+    </div>
+  </footer>
 </body>
 
 </html>

@@ -915,3 +915,55 @@ select:focus {
     color: #E5DFFF;
     font-size: 2rem;
 }
+
+/*
+ * Ajusta la lista de solicitudes para los registros reales que carga solicitudes.php.
+ * Evita que la foto y el texto se desplacen con los márgenes de las tarjetas de ejemplo.
+ * Los estados conservan colores claros y se reacomodan en pantallas de menor ancho.
+ * El estado vacío muestra una acción útil cuando la cuenta aún no tiene registros.
+ * Los filtros en forma de enlace se presentan como controles y mantienen el foco visible.
+ * La paginación permanece legible con teclado y en diseños móviles.
+ * No se oculta información ni se modifica el estado guardado en MySQL.
+ */
+.lista-solicitudes { width: 100%; }
+.filtros-estado-reportes a { color: inherit; text-decoration: none; }
+.filtros-estado-reportes a:focus-visible,
+.btn-ver-detalles:focus-visible,
+.paginacion-solicitudes a:focus-visible {
+    outline: 3px solid #8b5bd4;
+    outline-offset: 3px;
+}
+.tarjeta-solicitud {
+    grid-template-columns: minmax(90px, 120px) minmax(180px, 1.1fr) minmax(170px, .9fr) minmax(220px, 1fr);
+}
+.foto-tarjeta { width: 100%; height: 112px; }
+.foto-tarjeta-vacia { display: grid; place-items: center; color: #7754a8; font-size: 2.5rem; }
+.col-detalles { margin-left: 0; }
+.col-envio { min-width: 0; padding-left: 16px; }
+.col-estado { width: auto; margin-left: 0; }
+.estado-vacio-solicitudes { padding: 48px 24px; text-align: center; border-radius: 14px; }
+.estado-vacio-solicitudes > i { color: #8054b8; font-size: 3rem; }
+.estado-vacio-solicitudes h3 { margin: 14px 0 7px; color: #29233D; font-size: 2rem; }
+.estado-vacio-solicitudes p { margin-bottom: 18px; color: #777184; font-size: 1.5rem; }
+.paginacion-solicitudes { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 22px 0; color: #55496b; }
+.paginacion-solicitudes a { color: #6532bf; font-weight: 700; }
+.boton-buscar-solicitudes { min-height: 44px; padding: 0 15px; border: 0; border-radius: 8px; background: #6d35c9; color: #fff; font-weight: 700; cursor: pointer; }
+@media (max-width: 1100px) {
+    .barra-filtros-reportes { align-items: stretch; flex-direction: column; }
+    .herramientas-busqueda-reportes { flex-wrap: wrap; }
+    .campo-busqueda-reportes { flex: 1 1 260px; }
+    .campo-busqueda-reportes input { width: 100%; }
+    .tarjeta-solicitud { grid-template-columns: 100px minmax(0, 1fr) minmax(150px, .8fr); }
+    .col-estado { grid-column: 2 / -1; }
+}
+@media (max-width: 680px) {
+    .tarjeta-solicitud { grid-template-columns: 82px minmax(0, 1fr); row-gap: 12px; padding: 14px; }
+    .foto-tarjeta { height: 82px; }
+    .col-envio { grid-column: 1 / -1; padding: 10px 0 0; border-left: 0; border-top: 1px solid #F0EDF5; }
+    .col-estado { grid-column: 1 / -1; min-height: 66px; }
+    .filtros-estado-reportes { gap: 4px; }
+    .filtro-reporte { min-height: 44px; padding: 0 8px; font-size: 1.5rem; }
+    .filtro-reporte span { min-width: 28px; height: 28px; }
+    .herramientas-busqueda-reportes { gap: 8px; }
+    .selector-orden-reportes { min-width: 145px; flex: 1; }
+}

@@ -21,6 +21,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const campoBarrio = document.getElementById("barrio");
     const listaBarrios = document.getElementById("lista-barrios");
     const estadoConfirmacion = document.getElementById("estado-confirmacion");
+    const formularioAutenticado = formulario.dataset.autenticado === "1";
+    const grupoConvivencia = document.getElementById("grupo-convivencia-confirmada");
+    const grupoEdadesNinos = document.getElementById("grupo-edades-ninos");
+    const grupoDescripcionEspacio = document.getElementById("grupo-descripcion-espacio");
 
     // Carga de documentos (opcional, por ahora solo en el navegador).
     const zonaDocumentos = document.getElementById("zona-documentos");
@@ -32,6 +36,69 @@ document.addEventListener("DOMContentLoaded", () => {
     const MAXIMO_PESO = 5 * 1024 * 1024; // 5 MB por archivo.
     const EXTENSIONES_PERMITIDAS = new Set(["pdf", "jpg", "jpeg", "png"]);
     let archivosSeleccionados = [];
+
+    /*
+     * Muestra las preguntas condicionales y desactiva sus campos ocultos.
+     * Alergias o bebés abren la confirmación de convivencia con la mascota.
+     * La edad de los niños solo se solicita cuando se responde que sí hay niños.
+     * La descripción del espacio se pide solo cuando se declaran zonas adecuadas.
+     * Al ocultar cada grupo se deshabilitan sus radios y textos para no enviar basura.
+     * La validación del navegador y la del procesador aplican las mismas condiciones.
+     * El comportamiento conserva las respuestas relacionadas entre sí y sin ambigüedad.
+     */
+    function actualizarPreguntasCondicionales() {
+        const mostrarConvivencia = formulario.querySelector('[name="hay_alergias_o_bebes"]:checked')?.value === "si";
+        const mostrarEdades = formulario.querySelector('[name="hay_ninos"]:checked')?.value === "si";
+        const mostrarEspacio = formulario.querySelector('[name="espacios_adecuados"]:checked')?.value === "si";
+        [[grupoConvivencia, mostrarConvivencia, "convivencia_confirmada"], [grupoEdadesNinos, mostrarEdades, null], [grupoDescripcionEspacio, mostrarEspacio, null]]
+            .forEach(([grupo, mostrar, nombreRadio]) => {
+                if (!grupo) return;
+                grupo.hidden = !mostrar;
+                grupo.querySelectorAll("input, textarea").forEach((campo) => {
+                    campo.disabled = !mostrar;
+                    if (nombreRadio && campo.type === "radio") campo.required = mostrar;
+                    if (campo.id === "edades-ninos" || campo.id === "descripcion-espacio") campo.required = mostrar;
+                });
+            });
+    }
+    formulario.querySelectorAll('[name="hay_alergias_o_bebes"], [name="hay_ninos"], [name="espacios_adecuados"]').forEach((campo) => campo.addEventListener("change", actualizarPreguntasCondicionales));
+    actualizarPreguntasCondicionales();
+
+    /*
+     * Conserva cédula y recibo en controles distintos con límites independientes.
+     * El navegador revisa extensión, MIME declarado y tamaño para orientar al usuario.
+     * El nombre y formato se muestran al lado del campo que corresponde a ese documento.
+     * Los botones de quitar limpian el input y dejan seleccionarlo de nuevo.
+     * Una selección inválida se borra inmediatamente y mantiene el campo como obligatorio.
+     * El servidor vuelve a verificar MIME real, firma, tamaño y carga HTTP recibida.
+     * La interfaz no considera el archivo guardado hasta que PHP confirme la solicitud.
+     */
+    [["documento-identidad", "nombre-documento-identidad", "quitar-documento-identidad"], ["recibo-servicio", "nombre-recibo-servicio", "quitar-recibo-servicio"]].forEach(([idInput, idEstado, idQuitar]) => {
+        const input = document.getElementById(idInput);
+        const estado = document.getElementById(idEstado);
+        const quitar = document.getElementById(idQuitar);
+        if (!input || !estado || !quitar) return;
+        const actualizar = () => {
+            const archivo = input.files?.[0];
+            if (!archivo) {
+                estado.textContent = "PDF, JPG o PNG · máximo 10 MB";
+                quitar.hidden = true;
+                return;
+            }
+            const extension = archivo.name.split(".").pop().toLowerCase();
+            const mimeAceptado = new Set(["application/pdf", "image/jpeg", "image/png"]);
+            if (!new Set(["pdf", "jpg", "jpeg", "png"]).has(extension) || (archivo.type && !mimeAceptado.has(archivo.type)) || archivo.size <= 0 || archivo.size > 10 * 1024 * 1024) {
+                input.value = "";
+                estado.textContent = "Formato no válido o archivo mayor a 10 MB. Elige PDF, JPG o PNG.";
+                quitar.hidden = true;
+                return;
+            }
+            estado.textContent = `${archivo.name} · ${extension.toUpperCase()} · ${(archivo.size / (1024 * 1024)).toFixed(2)} MB`;
+            quitar.hidden = false;
+        };
+        input.addEventListener("change", actualizar);
+        quitar.addEventListener("click", () => { input.value = ""; actualizar(); invalidarAceptacion(); });
+    });
 
     if (!botonCancelar || !botonContinuar || contenedoresEtapa.length === 0) {
         console.error("MonPet: faltan elementos necesarios del formulario por etapas.");
@@ -167,13 +234,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    /* -----------------------------------------------------
-       CARGA DE DOCUMENTOS OPCIONALES
-       - PDF, JPG, JPEG y PNG.
-       - Hasta 3 archivos, de máximo 5 MB cada uno.
-       - En esta etapa se muestran y administran localmente.
-         Todavía no se envían ni se guardan en el servidor.
-       ----------------------------------------------------- */
+    /*
+     * Administra hasta tres archivos opcionales de tipo PDF, JPG, JPEG o PNG.
+     * El navegador conserva los archivos en el input multipart de esta solicitud.
+     * La lista permite retirar un adjunto antes de enviar la etapa final del formulario.
+     * Cada documento opcional está limitado a cinco megabytes en esta interfaz.
+     * El procesador PHP vuelve a validar firma, MIME, cantidad y tamaño antes de guardar.
+     * Los documentos obligatorios de identidad y recibo usan controles separados.
+     * La confirmación final explica que los adjuntos viajarán al servidor para revisión.
+     */
     function obtenerExtension(nombreArchivo) {
         const partes = nombreArchivo.toLowerCase().split(".");
         return partes.length > 1 ? partes.pop() : "";
@@ -362,6 +431,9 @@ document.addEventListener("DOMContentLoaded", () => {
     function actualizarResumen() {
         const opcionDocumento = formulario.querySelector("#tipo_documento option:checked");
         const opcionComuna = formulario.querySelector("#comunas-select option:checked");
+        const opcionVivienda = formulario.querySelector("#tipo-vivienda option:checked");
+        const opcionTenencia = formulario.querySelector("#tenencia-vivienda option:checked");
+        const respuesta = (nombre) => formulario.querySelector(`[name="${nombre}"]:checked`)?.value === "si" ? "Sí" : (formulario.querySelector(`[name="${nombre}"]:checked`)?.value === "no" ? "No" : "No aplica");
 
         const tipoDocumento = opcionDocumento && opcionDocumento.value
             ? opcionDocumento.textContent.trim()
@@ -380,7 +452,20 @@ document.addEventListener("DOMContentLoaded", () => {
         escribirResumen("resumen-comuna", comuna);
         escribirResumen("resumen-barrio", obtenerValor("#barrio"));
         escribirResumen("resumen-direccion", obtenerValor("#direccion-completa"));
+        escribirResumen("resumen-ciudad", obtenerValor("#ciudad"));
+        escribirResumen("resumen-tipo-vivienda", opcionVivienda?.value ? opcionVivienda.textContent.trim() : "");
+        escribirResumen("resumen-tenencia", opcionTenencia?.value === "propia" ? "Propia" : (opcionTenencia?.value === "arriendo" ? "En arriendo" : ""));
+        escribirResumen("resumen-convivientes", obtenerValor("#convivientes"));
+        escribirResumen("resumen-alergias", respuesta("hay_alergias_o_bebes"));
+        escribirResumen("resumen-convivencia", respuesta("convivencia_confirmada"));
+        escribirResumen("resumen-autorizacion", respuesta("autorizacion_mascotas"));
+        escribirResumen("resumen-acuerdo", respuesta("acuerdo_familiar"));
+        escribirResumen("resumen-ninos", respuesta("hay_ninos") + (obtenerValor("#edades-ninos") ? ` · ${obtenerValor("#edades-ninos")}` : ""));
+        escribirResumen("resumen-espacios", respuesta("espacios_adecuados") + (obtenerValor("#descripcion-espacio") ? ` · ${obtenerValor("#descripcion-espacio")}` : ""));
+        escribirResumen("resumen-redes", obtenerValor("#redes-sociales"));
         escribirResumen("resumen-motivacion", obtenerValor("#motivacion-adopcion"));
+        escribirResumen("resumen-identidad", document.getElementById("documento-identidad")?.files?.[0]?.name || "Cédula sin seleccionar");
+        escribirResumen("resumen-recibo", document.getElementById("recibo-servicio")?.files?.[0]?.name || "Recibo sin seleccionar");
         escribirResumen(
             "resumen-documentos",
             archivosSeleccionados.length
@@ -419,7 +504,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="informacion-confirmacion">
                         <strong>Acepto los términos y condiciones.</strong><br>
                         Declaro que he leído y acepto las condiciones aplicables al proceso de adopción.<br>
-                        <a href="../documentos/terminos.html" target="_blank" rel="noopener noreferrer">Leer términos completos</a>
+                        <a href="no_disponible.php?seccion=terminos" target="_blank" rel="noopener noreferrer">Leer términos completos</a>
                     </span>
                 </label>
 
@@ -428,7 +513,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="informacion-confirmacion">
                         <strong>Acepto la política de privacidad.</strong><br>
                         Autorizo el tratamiento de mis datos personales para gestionar mi solicitud de adopción.<br>
-                        <a href="../documentos/privacidad.html" target="_blank" rel="noopener noreferrer">Leer política completa</a>
+                        <a href="no_disponible.php?seccion=privacidad" target="_blank" rel="noopener noreferrer">Leer política completa</a>
                     </span>
                 </label>
 
@@ -461,22 +546,27 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!resultado.isConfirmed) return;
 
         terminosAceptados = true;
+        const campoAceptaTerminos = document.getElementById("acepta-terminos-servidor");
+        const campoAceptaPrivacidad = document.getElementById("acepta-privacidad-servidor");
+        if (campoAceptaTerminos) campoAceptaTerminos.value = "1";
+        if (campoAceptaPrivacidad) campoAceptaPrivacidad.value = "1";
         botonContinuar.textContent = "Condiciones aceptadas";
         botonContinuar.disabled = true;
 
         if (estadoConfirmacion) {
             estadoConfirmacion.textContent =
-                "Has aceptado los términos y la política de privacidad. La información está revisada y lista para conectarse al registro de la solicitud.";
+                "Has aceptado los términos y la política de privacidad. MonPet está enviando tu solicitud al servidor.";
             estadoConfirmacion.hidden = false;
         }
 
         await Swal.fire({
             icon: "success",
             title: "¡Confirmación completada!",
-            text: "Aceptaste los términos y la política de privacidad. El siguiente paso será conectar el envío con el registro de la solicitud.",
+            text: "Aceptaste las condiciones. Tu solicitud se enviará para guardarse junto con los documentos adjuntos.",
             confirmButtonText: "Entendido",
             confirmButtonColor: "#8054c7"
         });
+        formulario.submit();
     }
 
     /* -----------------------------------------------------
@@ -484,6 +574,22 @@ document.addEventListener("DOMContentLoaded", () => {
        En etapa 4 abre la aceptación de condiciones.
        ----------------------------------------------------- */
     botonContinuar.addEventListener("click", async () => {
+        if (!formularioAutenticado) {
+            if (window.Swal) {
+                const ingreso = await Swal.fire({
+                    icon: "info",
+                    title: "Inicia sesión para solicitar",
+                    text: "Los datos personales se cargan desde tu cuenta y la solicitud queda asociada a ella.",
+                    showCancelButton: true,
+                    confirmButtonText: "Iniciar sesión",
+                    cancelButtonText: "Seguir viendo"
+                });
+                if (ingreso.isConfirmed) window.location.href = "iniciar_sesion.php";
+            } else {
+                window.alert("Inicia sesión para enviar una solicitud asociada a tu cuenta.");
+            }
+            return;
+        }
         if (etapaActual === 4) {
             if (!terminosAceptados) await solicitarAceptacion();
             return;
@@ -542,6 +648,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         formulario.reset();
         terminosAceptados = false;
+        document.getElementById("acepta-terminos-servidor").value = "0";
+        document.getElementById("acepta-privacidad-servidor").value = "0";
+        actualizarPreguntasCondicionales();
         archivosSeleccionados = [];
         if (inputDocumentos) inputDocumentos.value = "";
         sincronizarInputDocumentos();
@@ -568,6 +677,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!terminosAceptados) return;
 
         terminosAceptados = false;
+        const campoAceptaTerminos = document.getElementById("acepta-terminos-servidor");
+        const campoAceptaPrivacidad = document.getElementById("acepta-privacidad-servidor");
+        if (campoAceptaTerminos) campoAceptaTerminos.value = "0";
+        if (campoAceptaPrivacidad) campoAceptaPrivacidad.value = "0";
         botonContinuar.disabled = false;
         botonContinuar.textContent = etapaActual === 4
             ? "Aceptar términos y continuar"
@@ -583,9 +696,19 @@ document.addEventListener("DOMContentLoaded", () => {
     formulario.addEventListener("input", invalidarAceptacion);
     formulario.addEventListener("change", invalidarAceptacion);
 
-    // En esta fase el formulario todavía no se envía al servidor.
+    /*
+     * Bloquea un envío directo mientras la persona no haya aceptado las condiciones.
+     * El clic final carga los dos consentimientos ocultos y envía el multipart a PHP.
+     * El servidor verifica nuevamente token, sesión, aceptación y contenido de archivos.
+     * No se informa éxito en el navegador antes de que MySQL confirme el guardado.
+     * Si se intenta enviar por teclado o desde otra ruta, se conserva la validación.
+     * La navegación por etapas y el resumen siguen funcionando con este mismo formulario.
+     * Las respuestas del servidor se muestran al volver mediante el mensaje de sesión.
+     */
     formulario.addEventListener("submit", (evento) => {
-        evento.preventDefault();
+        if (!terminosAceptados || document.getElementById("acepta-terminos-servidor")?.value !== "1" || document.getElementById("acepta-privacidad-servidor")?.value !== "1") {
+            evento.preventDefault();
+        }
     });
 
     mostrarEtapa(1);

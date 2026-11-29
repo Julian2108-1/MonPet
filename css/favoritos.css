@@ -1,0 +1,33 @@
+/*
+ * Acomoda la lista de favoritos dentro del estilo de fichas de mascota existente.
+ * La cuadrícula usa los mismos espacios y bordes que el catálogo de MonPet.
+ * El mensaje vacío se distingue sin presentar animales o conteos de demostración.
+ * Las imágenes faltantes conservan el icono alternativo común de la plataforma.
+ * El botón persistente conserva el control de me gusta compartido con otras fichas.
+ * Las reglas se limitan a la página de favoritos y sus tarjetas generadas por MySQL.
+ * En móvil la cuadrícula se adapta al ancho disponible.
+ */
+.pagina-favoritos {
+    min-height: 55vh;
+    padding-top: 28px;
+    padding-bottom: 48px;
+}
+
+.tarjetas-favoritos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 22px;
+    margin-top: 24px;
+}
+
+.estado-favoritos {
+    margin: 20px 0;
+    padding: 18px;
+    border-radius: 12px;
+    background: #f2eafb;
+    color: #4c2478;
+}
+
+.tarjetas-favoritos .foto-mascota-vacia {
+    min-height: 190px;
+}

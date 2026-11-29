@@ -4,7 +4,7 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    font-family: "Rancho",cursive;
+    font-family: "Nunito", sans-serif;
 }
 body {
     background: #f8f8fd;
@@ -1057,4 +1057,532 @@ textarea:focus {
 .footer-inferior p{
     color: #E5DFFF;
     font-size: 2rem;
+}
+
+
+
+/* ==========================================================
+   MONPET: ENCABEZADO Y FOOTER HOMOLOGADOS CON CONFIGURACIÓN
+   Se conserva la estructura de cada página.
+   ========================================================== */
+header {
+    width: 100%;
+    min-height: 82px;
+    height: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 12px clamp(18px, 3vw, 48px);
+    background: #FFFFFF;
+    border-radius: 0 0 20px 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+}
+.contenedor-logo {
+    display: flex;
+    align-items: center;
+    height: auto;
+    margin: 0;
+    flex-shrink: 0;
+}
+.contenedor-logo > a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #30283A;
+    text-decoration: none;
+}
+.contenedor-logo .icono-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    background: #7542B8;
+    color: #FFFFFF;
+    font-size: 1.8rem;
+}
+.contenedor-logo .icono-logo i {
+    padding: 0;
+}
+.contenedor-logo .texto-logo {
+    margin: 0;
+}
+.contenedor-logo .texto-logo h1 {
+    padding: 0;
+    font-family: "Rancho", cursive;
+    font-size: 2.35rem;
+    line-height: 1;
+}
+.contenedor-logo .texto-titulo-1 { color: #30283A; }
+.contenedor-logo .texto-titulo-2 { color: #7542B8; }
+.contenedor-logo .slogan-banner {
+    margin-top: 3px;
+    color: #777080;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.78rem;
+    line-height: 1.2;
+}
+.contenedor-logo .slogan-banner i {
+    color: #CEA0FF;
+    font-size: 0.75rem;
+}
+.links-navegacion ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.links-navegacion li {
+    border-bottom: 2px solid transparent;
+    transition: border-color 0.2s ease;
+}
+.links-navegacion li:hover { border-bottom-color: #7542B8; }
+.links-navegacion a,
+.links-navegacion .enlace-pendiente {
+    display: inline-block;
+    color: #403A47;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+.links-navegacion a:hover { color: #7542B8; }
+header .accion-navegacion {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    gap: 12px;
+}
+header .accion-navegacion .boton-secundario,
+header .accion-navegacion .boton-secundario-reg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-height: 40px;
+    padding: 9px 16px;
+    border: 1px solid #CEA0FF;
+    border-radius: 12px;
+    text-align: center;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+header .accion-navegacion .boton-secundario {
+    color: #30283A;
+    background: #FFFFFF;
+}
+header .accion-navegacion .boton-secundario-reg {
+    color: #FFFFFF;
+    background: #7542B8;
+    border-color: #7542B8;
+}
+header .accion-navegacion .boton-secundario:hover,
+header .accion-navegacion .boton-secundario-reg:hover {
+    color: #FFFFFF;
+    background: #62339B;
+    border-color: #62339B;
+}
+.acciones-usuario {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 12px;
+    margin: 0;
+}
+.acciones-usuario .boton-notificaciones,
+.acciones-usuario .boton-mensajes {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 40px;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #F5F0FA;
+    color: #7542B8;
+    font-size: 1rem;
+    line-height: 1;
+    box-shadow: 0 2px 7px rgba(50, 30, 70, 0.08);
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+.acciones-usuario .boton-notificaciones:hover,
+.acciones-usuario .boton-mensajes:hover {
+    background: #EBDDFA;
+    transform: translateY(-1px);
+}
+.boton-mensajes .contador-alertas {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border: 2px solid #FFFFFF;
+    border-radius: 50%;
+    background: #F75A5A;
+    color: #FFFFFF;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1;
+}
+.acciones-usuario .perfil-usuario {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: auto;
+    gap: 9px;
+    color: #30283A;
+    text-decoration: none;
+}
+.acciones-usuario .perfil-usuario img,
+.acciones-usuario .foto-usuario {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+.acciones-usuario .foto-iniciales {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F0E8F8;
+    color: #7542B8;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.95rem;
+    font-weight: 800;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.12);
+}
+.acciones-usuario .info-usuario {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.acciones-usuario .perfil-usuario strong {
+    max-width: 180px;
+    overflow: hidden;
+    color: #30283A;
+    font-size: 0.86rem;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.acciones-usuario .perfil-usuario small {
+    color: #777080;
+    font-size: 0.74rem;
+}
+
+/* Footer común con las dimensiones de configuración.css. */
+.footer {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 0;
+    background: #401E8E;
+    color: #FFFFFF;
+}
+.footer-onda { width: 100%; height: 75px; overflow: hidden; }
+.footer-onda img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center bottom;
+}
+.footer-contenedor {
+    display: grid;
+    grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 25px;
+    padding: 25px clamp(20px, 4vw, 55px);
+}
+.footer-logo { display: flex; align-items: flex-start; gap: 12px; }
+.footer-logo .icono-logo2 {
+    display: flex;
+    flex: 0 0 48px;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-top: 5px;
+    border-radius: 13px;
+    background: #FFFFFF;
+    color: #7542B8;
+}
+.footer-logo .icono-logo2 i { font-size: 1.55rem; }
+.footer-logo h2 {
+    margin-bottom: 7px;
+    font-family: "Rancho", cursive;
+    font-size: 2.2rem;
+    line-height: 1;
+}
+.footer-logo p {
+    margin-bottom: 16px;
+    color: #E5DFFF;
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+.footer-redes { display: flex; flex-wrap: wrap; gap: 9px; }
+.footer-redes a,
+.footer-redes span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    font-size: 0.95rem;
+}
+.footer h3 {
+    margin-bottom: 13px;
+    color: #FFFFFF;
+    font-size: 0.98rem;
+    font-weight: 800;
+}
+.footer ul { list-style: none; }
+.footer ul li { margin-bottom: 9px; }
+.footer ul li a,
+.footer ul li .enlace-pendiente {
+    color: #E5DFFF;
+    font-size: 0.82rem;
+    text-decoration: none;
+}
+.footer ul li a:hover { color: #FFFFFF; text-decoration: underline; }
+.footer-contacto li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #E5DFFF;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+.footer-contacto i {
+    flex: 0 0 16px;
+    width: 16px;
+    margin-top: 3px;
+    color: #FFFFFF;
+}
+.footer-inferior {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 17px 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    text-align: center;
+}
+.footer-inferior p { color: #E5DFFF; font-size: 0.78rem; }
+
+.acciones-usuario .perfil-usuario .foto-iniciales {
+    font-size: 0.95rem;
+    font-weight: 800;
+}
+
+@media (max-width: 1100px) {
+    header { justify-content: center; flex-wrap: wrap; }
+    .links-navegacion ul { gap: 9px 16px; }
+    .footer-contenedor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 850px) {
+    .footer-contenedor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+    header { gap: 13px 20px; padding: 13px 16px; }
+    .links-navegacion { width: 100%; }
+    .links-navegacion ul { gap: 8px 13px; }
+    .links-navegacion a { font-size: 0.82rem; }
+    .acciones-usuario { margin: 0; }
+    header .accion-navegacion {
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    header .accion-navegacion .boton-secundario,
+    header .accion-navegacion .boton-secundario-reg {
+        min-width: 126px;
+        padding: 8px 14px;
+    }
+    .footer-contenedor {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+        padding: 24px;
+    }
+    .footer-logo { grid-column: 1 / -1; }
+}
+@media (max-width: 450px) {
+    .contenedor-logo .icono-logo { width: 45px; height: 45px; font-size: 1.55rem; }
+    .contenedor-logo .texto-logo h1 { font-size: 2rem; }
+    .contenedor-logo .slogan-banner { font-size: 0.7rem; }
+    .perfil-usuario .info-usuario { display: none; }
+    .footer-contenedor { grid-template-columns: minmax(0, 1fr); }
+    .footer-onda { height: 55px; }
+}
+
+
+
+/* ==========================================================
+   RESPONSIVE Y PROPORCIONES: REPORTES DE LA COMUNIDAD
+   Referencia: contenedor de configuración (máximo 1400 px).
+   ========================================================== */
+html { font-size: 16px; scroll-behavior: smooth; }
+body { min-height: 100vh; height: auto; overflow-x: hidden; font-family: "Nunito", sans-serif; line-height: 1.5; }
+.titulo-comunidad,
+.titulo-seccion h1 { font-family: "Rancho", cursive; }
+.migas-pan-reportes {
+    position: static;
+    left: auto;
+    top: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    width: min(1400px, calc(100% - 48px));
+    min-height: 28px;
+    margin: 24px auto 0;
+    font-size: 0.88rem;
+}
+.separador-miga-reportes { font-size: 0.72rem; }
+.contenedor-reportes {
+    display: grid;
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr) minmax(220px, 270px);
+    align-items: start;
+    gap: 24px;
+    width: min(1400px, calc(100% - 48px));
+    max-width: 1400px;
+    min-height: 0;
+    margin: 24px auto 48px;
+    padding: 0;
+}
+.menu-reportes, .contenido-reportes, .panel-filtros { width: 100%; min-width: 0; }
+.titulo-comunidad { margin: 24px 0 20px 10px; font-size: 1.35rem; line-height: 1.2; }
+.enlace-comunidad { min-height: 48px; margin-bottom: 6px; padding: 10px 12px; gap: 12px; align-items: center; }
+.icono-comunidad { width: 22px; height: 22px; flex: 0 0 22px; font-size: 1.05rem; line-height: 1; }
+.texto-enlace strong { font-size: 0.92rem; line-height: 1.3; }
+.texto-enlace small { margin-top: 3px; font-size: 0.78rem; line-height: 1.35; }
+.tarjeta-ayuda-reportes { height: auto; margin-top: 18px; padding: 18px 15px; gap: 13px; }
+.icono-ayuda-reportes { width: 42px; height: 42px; flex: 0 0 42px; }
+.icono-ayuda-reportes i { font-size: 1.15rem; }
+.informacion-ayuda-reportes h3 { margin-bottom: 5px; font-size: 0.98rem; }
+.informacion-ayuda-reportes p { margin-bottom: 8px; font-size: 0.82rem; line-height: 1.45; }
+.enlace-soporte-reportes { font-size: 0.82rem; }
+.enlace-soporte-reportes i { font-size: 0.75rem; }
+.encabezado-reportes { flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
+.titulo-seccion { gap: 14px; min-width: 0; }
+.icono-seccion { width: 56px; height: 56px; flex: 0 0 56px; font-size: 1.35rem; line-height: 1; }
+.titulo-seccion h1 { font-size: 2.2rem; line-height: 1.1; }
+.titulo-seccion p { margin-top: 4px; font-size: 0.92rem; line-height: 1.4; }
+.boton-crear-reporte { min-width: 0; height: 42px; padding: 0 14px; border-radius: 8px; font-size: 0.9rem; }
+.boton-crear-reporte span { font-size: 0.85rem; }
+.barra-filtros-reportes { padding: 14px; }
+.filtros-estado-reportes { justify-content: flex-start; gap: 5px; }
+.filtro-reporte { min-height: 38px; padding: 0 9px; gap: 6px; font-size: 0.82rem; }
+.filtro-reporte span { min-width: 24px; height: 24px; font-size: 0.7rem; }
+.filtro-reporte i, .filtro-reporte.activo i { font-size: 0.82rem; }
+.barra-busqueda { height: auto; min-width: 0; margin-top: 12px; padding: 12px 14px; gap: 10px; }
+.campo-busqueda { min-width: 0; height: 42px; }
+.icono-busqueda { font-size: 1.05rem; line-height: 1; }
+.campo-busqueda input { min-width: 0; height: 38px; font-size: 0.88rem; line-height: 1.3; }
+.ordenar-reportes { width: 170px; min-width: 145px; height: 42px; font-size: 0.85rem; line-height: 1.3; }
+.tarjeta-reporte {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    min-height: 112px;
+    padding: 16px 18px;
+}
+.imagen-reporte { display: block; width: 96px; height: 84px; object-fit: cover; border-radius: 8px; }
+.informacion-reporte { min-width: 0; }
+.etiqueta-reporte { position: static; left: auto; min-height: 24px; padding: 3px 7px; font-size: 0.68rem; line-height: 1.2; }
+.informacion-reporte h2 { position: static; left: auto; margin: 5px 0; font-size: 1.02rem; line-height: 1.3; }
+.informacion-reporte > p { position: static; left: auto; max-width: none; margin-top: 4px; font-size: 0.82rem; line-height: 1.4; }
+.datos-reporte { position: static; left: auto; margin-top: 7px; gap: 3px; font-size: 0.76rem; line-height: 1.35; }
+.estado-reporte { width: max-content; min-height: 30px; padding: 5px 9px; font-size: 0.76rem; line-height: 1.2; }
+.boton-detalles { min-width: 100px; height: 36px; margin-top: 8px; padding: 0 10px; font-size: 0.82rem; line-height: 1.2; }
+.acciones-reporte { min-width: 0; gap: 8px; }
+.paginacion-reportes { min-height: 60px; padding: 14px; gap: 10px; }
+.boton-paginacion { min-width: 0; height: 36px; padding: 0 10px; font-size: 0.78rem; line-height: 1.2; }
+.numeros-paginacion { gap: 4px; }
+.numeros-paginacion button { width: 32px; height: 32px; font-size: 0.8rem; line-height: 1; }
+.tarjeta-filtros, .tarjeta-consejos, .tarjeta-guia { padding: 16px; }
+.titulo-filtros { margin-bottom: 18px; font-size: 1rem; line-height: 1.3; }
+.titulo-filtros i { font-size: 0.9rem; }
+.campo-filtro { margin-bottom: 16px; gap: 5px; }
+.campo-filtro > span { margin-bottom: 4px; font-size: 0.82rem; line-height: 1.3; }
+.campo-filtro select, .selector-fecha { height: 40px; font-size: 0.82rem; line-height: 1.2; }
+.opcion-mis-reportes { font-size: 0.8rem; line-height: 1.3; }
+.opcion-mis-reportes input { width: 16px; height: 16px; }
+.boton-aplicar-filtros, .boton-limpiar-filtros { height: 40px; font-size: 0.82rem; line-height: 1.2; }
+.titulo-consejos, .titulo-guia { margin-bottom: 12px; font-size: 0.95rem; line-height: 1.3; }
+.tarjeta-consejos p, .paso-guia p { margin-bottom: 10px; font-size: 0.8rem; line-height: 1.4; }
+.enlace-consejos, .enlace-guia { margin-left: 0; font-size: 0.82rem; line-height: 1.3; }
+.paso-guia > span { width: 28px; height: 28px; flex: 0 0 28px; font-size: 0.8rem; line-height: 1; }
+
+@media (max-width: 1100px) {
+    .contenedor-reportes { grid-template-columns: minmax(190px, 220px) minmax(0, 1fr); gap: 20px; }
+    .panel-filtros { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .tarjeta-consejos, .tarjeta-guia { margin-top: 0; }
+}
+@media (max-width: 850px) {
+    .contenedor-reportes { grid-template-columns: minmax(0, 1fr); width: min(100% - 36px, 760px); margin-top: 20px; }
+    .menu-reportes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+    .bloque-comunidad { padding: 0; }
+    .titulo-comunidad { margin: 10px 0 12px; }
+    .tarjeta-ayuda-reportes { margin-top: 0; align-self: start; }
+    .panel-filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .migas-pan-reportes { width: min(100% - 36px, 760px); margin-top: 20px; }
+}
+@media (max-width: 650px) {
+    .migas-pan-reportes { width: calc(100% - 24px); margin: 16px auto 0; font-size: 0.8rem; }
+    .contenedor-reportes { width: calc(100% - 24px); gap: 16px; margin: 16px auto 36px; }
+    .menu-reportes { grid-template-columns: minmax(0, 1fr); }
+    .tarjeta-ayuda-reportes { display: flex; }
+    .panel-filtros { grid-template-columns: minmax(0, 1fr); }
+    .encabezado-reportes { align-items: flex-start; }
+    .titulo-seccion { align-items: flex-start; }
+    .titulo-seccion h1 { font-size: 1.8rem; }
+    .titulo-seccion p { font-size: 0.82rem; }
+    .boton-crear-reporte { width: 100%; }
+    .barra-busqueda { flex-direction: column; }
+    .campo-busqueda { width: 100%; }
+    .ordenar-reportes { width: 100%; }
+    .tarjeta-reporte { grid-template-columns: 76px minmax(0, 1fr); padding: 14px; gap: 10px; }
+    .imagen-reporte { width: 76px; height: 72px; }
+    .informacion-reporte { grid-column: 2; }
+    .acciones-reporte { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center; }
+    .estado-reporte { width: auto; }
+    .boton-detalles { margin-top: 0; }
+    .paginacion-reportes { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-width: 450px) {
+    .filtros-estado-reportes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filtro-reporte { justify-content: flex-start; }
+    .numeros-paginacion button { width: 28px; height: 30px; }
+    .boton-paginacion { font-size: 0.72rem; }
 }

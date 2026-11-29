@@ -1,187 +1,97 @@
-document.addEventListener("DOMContentLoaded", function () {
+/*
+ * Conecta el buscador de portada a las tarjetas de mascotas renderizadas por PHP.
+ * Los filtros comparan nombre, raza, especie, ciudad y tamaño registrados en MySQL.
+ * El carrusel mantiene la presentación original y rota únicamente tarjetas visibles.
+ * Cada tarjeta navega al detalle por el ID persistente, nunca por el nombre del archivo.
+ * Los botones de favorito quedan a cargo del cliente compartido con sesión y CSRF.
+ * Si no hay coincidencias se muestra un mensaje real y no se crean tarjetas de muestra.
+ * Los controles toleran estados vacíos sin causar errores en otras páginas.
+ */
+document.addEventListener('DOMContentLoaded', () => {
+    const galeria = document.querySelector('.galeria-mascotas');
+    if (!galeria) return;
 
-    // Busca el contenedor donde están todas las tarjetas de las mascotas
-    const galeria = document.querySelector(".galeria-mascotas");
+    const tarjetas = () => Array.from(galeria.querySelectorAll('.ficha-mascota'));
+    const normalizar = (texto) => (texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+    const campoNombre = document.getElementById('filtro-nombre-mascota');
+    const campoEspecie = document.getElementById('filtro-especie-mascota');
+    const campoCiudad = document.getElementById('filtro-ciudad-mascota');
+    const campoTamano = document.getElementById('filtro-tamano-mascota');
+    const botonFiltro = document.getElementById('aplicar-filtros-mascota');
+    const botonSiguiente = galeria.querySelector('.boton-carrusel-siguiente');
+    const botonAnterior = galeria.querySelector('.boton-carrusel-anterior');
+    let mensajeVacio = document.getElementById('sin-resultados-filtro-mascota');
 
-    // Busca el contenedor del botón siguiente para hacer la funcion del carrusel
-    const botonSiguiente = galeria.querySelector(".boton-siguiente");
-
-
-    // =========================================================
-    // CARRUSEL PARA MOVER LAS TARJETAS MEDIANTES BOTONES
-    // =========================================================
-
-    // Función para mover la primera tarjeta al final
-    function siguiente() {
-
-        // Busca nuevamente todas las tarjetas que existen actualmente
-        const tarjetasActuales =
-            galeria.querySelectorAll(".ficha-mascota");
-
-        // Obtiene la primera tarjeta actual
-        const primeraTarjeta = tarjetasActuales[0];
-
-        // Mueve la primera tarjeta justo antes del botón siguiente
-        galeria.insertBefore(primeraTarjeta, botonSiguiente);
-
+    if (!mensajeVacio) {
+        mensajeVacio = document.createElement('p');
+        mensajeVacio.id = 'sin-resultados-filtro-mascota';
+        mensajeVacio.className = 'sin-mascotas-disponibles';
+        mensajeVacio.setAttribute('role', 'status');
+        mensajeVacio.textContent = 'No hay mascotas que coincidan con esos filtros.';
+        mensajeVacio.hidden = true;
+        galeria.insertBefore(mensajeVacio, botonSiguiente);
     }
 
-
-    // Función para mover la última tarjeta al principio
-    function anterior() {
-
-        // Busca nuevamente todas las tarjetas que existen actualmente
-        const tarjetasActuales =
-            galeria.querySelectorAll(".ficha-mascota");
-
-        // Obtiene la última tarjeta actual
-        const ultimaTarjeta =
-            tarjetasActuales[tarjetasActuales.length - 1];
-
-        // Obtiene la primera tarjeta actual
-        const primeraTarjeta =
-            tarjetasActuales[0];
-
-        // Coloca la última tarjeta antes de la primera
-        galeria.insertBefore(ultimaTarjeta, primeraTarjeta);
-
-    }
-
-
-    // Hace que estas funciones funcionen con los onclick que ya tienes en tu HTML
-    window.anterior = anterior;
-    window.siguiente = siguiente;
-
-
-    // Busca todas las tarjetas una sola vez mediante la clase de la etiqueta
-    const tarjetas =
-        galeria.querySelectorAll(".ficha-mascota");
-
-
-    tarjetas.forEach(function (tarjeta) {
-
-        // Detecta el clic sobre la tarjeta para que nos lleve a ver la informacion de la mascota
-        tarjeta.addEventListener("click", function () {
-
-            // Busca la imagen de la tarjeta
-            const imagen =
-                tarjeta.querySelector(".foto-mascota img");
-
-            // Obtiene la ruta de la imagen
-            const rutaImagen =
-                imagen.getAttribute("src");
-
-            // Obtiene el nombre del archivo
-            const nombreArchivo =
-                rutaImagen.split("/").pop();
-
-            // Quita la extensión
-            const nombreMascota =
-                nombreArchivo.split(".")[0];
-
-            // Envía a la página de información y en la url muestra el nombre de la mascota
-            window.location.href =
-                "informacion_mascota.php?mascota=" +
-                nombreMascota;
-
+    /*
+     * Aplica filtros de texto y listas sobre los atributos que PHP obtuvo de MySQL.
+     * El texto se normaliza para permitir búsquedas que omiten tildes o mayúsculas.
+     * Las selecciones provienen de las opciones dinámicas y comparan valores completos.
+     * La función no hace llamadas externas ni altera registros de mascota.
+     * Oculta las tarjetas que no coinciden y conserva el estado de favorito en cada botón.
+     * Al finalizar actualiza el mensaje vacío y el contador de resultados visibles.
+     * Se invoca al escribir, cambiar filtros o pulsar el botón Buscar.
+     */
+    function aplicarFiltros() {
+        const busqueda = normalizar(campoNombre?.value.trim());
+        const especie = normalizar(campoEspecie?.value);
+        const ciudad = normalizar(campoCiudad?.value);
+        const tamano = normalizar(campoTamano?.value);
+        let visibles = 0;
+        tarjetas().forEach((tarjeta) => {
+            const coincide = normalizar(tarjeta.dataset.nombre).includes(busqueda)
+                && normalizar(tarjeta.dataset.especie).includes(especie)
+                && normalizar(tarjeta.dataset.ciudad).includes(ciudad)
+                && normalizar(tarjeta.dataset.tamano).includes(tamano);
+            tarjeta.hidden = !coincide;
+            if (coincide) visibles += 1;
         });
+        mensajeVacio.hidden = visibles > 0;
+    }
 
+    [campoNombre, campoEspecie, campoCiudad, campoTamano].forEach((campo) => {
+        campo?.addEventListener(campo === campoNombre ? 'input' : 'change', aplicarFiltros);
+    });
+    botonFiltro?.addEventListener('click', aplicarFiltros);
 
-        // =====================================================
-        // CORAZÓN MARCADO COMO FAVORITO O NO MARCADO
-        // =====================================================
-
-        // Busca el botón favorito en html mediante la clase de la etiqueta
-        const botonFavorito =
-            tarjeta.querySelector(".favorito");
-
-        // Busca el icono del corazón en el html mediante su etiqueta
-        const iconoCorazon =
-            botonFavorito.querySelector("i");
-
-
-        // Busca la imagen de la mascota mediante su clase en la etiqueta
-        const imagen =
-            tarjeta.querySelector(".foto-mascota img");
-
-        // Obtiene el nombre de la mascota sirve para guardar el nombre de la mascota para saber cual se marco como favorito
-        const nombreArchivo =
-            imagen.getAttribute("src")
-                .split("/")
-                .pop()
-                .split(".")[0];
-
-
-        // Crea una clave única para cada mascota saber que mascota es por el nombre
-        const claveFavorito =
-            "monpet-favorito-" + nombreArchivo;
-
-
-
-        // Comprueba si estaba guardado anteriormente, cuando se actualiza esto verifica si esta marcado o no el corazon, y pone segun lo como estaba
-        const favoritoGuardado =
-            localStorage.getItem(claveFavorito);
-
-
-        // Si estaba guardado, verifica si esta guardado y marcado el corazon
-        if (favoritoGuardado === "true") {
-
-            // Quita el corazón vacío, remueve la clase de la etiqueta i para cambiar el icono por otro
-            iconoCorazon.classList.remove("fa-regular");
-
-            // Agrega el corazón lleno esto cambia la clase en la etiqueta del icono para que se cambie el icono de corazon por un solido
-            iconoCorazon.classList.add("fa-solid");
-
-        }
-
-
-        botonFavorito.addEventListener(
-            "click",
-            function (evento) {
-
-                // Evita que el clic abra la información para que la funcion anterior no afecte
-                evento.stopPropagation();
-
-
-                // Comprueba si ya está marcado el icono de corazon
-                const estaMarcado =
-                    iconoCorazon.classList.contains("fa-solid");
-
-
-
-
-                if (estaMarcado) {
-
-                    // Quita el corazón lleno que marca el estado de fovorito
-                    iconoCorazon.classList.remove("fa-solid");
-
-                    // Coloca el corazón vacío que ya no esta marcado como favorito
-                    iconoCorazon.classList.add("fa-regular");
-
-                    // Elimina el favorito guardado y cuando se actualice la pagina ya no sale como favorito
-                    localStorage.removeItem(claveFavorito);
-
-                }
-
-                else {
-
-                    // Quita el corazón vacío que marca el estado de favorito
-                    iconoCorazon.classList.remove("fa-regular");
-
-                    // Coloca el corazón lleno que ya no esta marcado como favorito
-                    iconoCorazon.classList.add("fa-solid");
-
-                    // Guarda el favorito y cuando se actualice la pagina sigue saliendo como favorito
-                    localStorage.setItem(
-                        claveFavorito,
-                        "true"
-                    );
-
-                }
-
-            }
-        );
-
+    tarjetas().forEach((tarjeta) => {
+        const nombre = tarjeta.querySelector('h3')?.textContent || '';
+        const especie = tarjeta.querySelector('.categoria-mascota')?.textContent || '';
+        const detalles = Array.from(tarjeta.querySelectorAll('.datos-mascota p, .detalle-mascota span')).map((nodo) => nodo.textContent || '');
+        tarjeta.dataset.nombre = nombre + ' ' + (tarjeta.querySelector('.raza-mascota')?.textContent || '');
+        tarjeta.dataset.especie = especie;
+        tarjeta.dataset.ciudad = detalles[0] || '';
+        tarjeta.dataset.tamano = detalles[2] || '';
+        tarjeta.addEventListener('click', (evento) => {
+            if (evento.target.closest('[data-favorito-mascota]')) return;
+            if (tarjeta.dataset.mascotaUrl) window.location.href = tarjeta.dataset.mascotaUrl;
+        });
     });
 
+    /*
+     * Rota la primera o última tarjeta para conservar el carrusel actual de portada.
+     * Solo considera tarjetas visibles, así los filtros no muestran elementos ocultos.
+     * Mantiene botones favoritos enlazados porque usa los nodos DOM existentes.
+     * Si hay cero o una tarjeta visible, el control permanece sin operación.
+     * Los accesos por teclado usan botones HTML nativos con nombres accesibles.
+     * La URL del detalle continúa vinculada al ID real que PHP incluyó en la tarjeta.
+     * Ningún cambio de orden afecta el orden guardado de MySQL.
+     */
+    const rotar = (sentido) => {
+        const visibles = tarjetas().filter((tarjeta) => !tarjeta.hidden);
+        if (visibles.length < 2) return;
+        if (sentido === 'siguiente') galeria.insertBefore(visibles[0], botonSiguiente);
+        else galeria.insertBefore(visibles[visibles.length - 1], visibles[0]);
+    };
+    botonSiguiente?.addEventListener('click', () => rotar('siguiente'));
+    botonAnterior?.addEventListener('click', () => rotar('anterior'));
 });

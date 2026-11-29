@@ -93,6 +93,11 @@ header {
     color: var(--texto);
 }
 
+/*
+ * Los tamaños tipográficos del encabezado se fijan en el equivalente a 16px
+ * de la referencia: el escalado fluido del formulario solo debe afectar su
+ * contenido principal, no agrandar el menú compartido en pantallas anchas.
+ */
 .contenedor-logo .icono-logo {
     width: 52px;
     height: 52px;
@@ -102,7 +107,7 @@ header {
     border-radius: 15px;
     background: var(--morado);
     color: var(--blanco);
-    font-size: 1.8rem;
+    font-size: 28.8px;
 }
 
 .contenedor-logo .icono-logo i {
@@ -115,7 +120,7 @@ header {
 
 .contenedor-logo .texto-logo h1 {
     padding: 0;
-    font-size: 2.35rem;
+    font-size: 37.6px;
     line-height: 1;
     font-family: "Rancho", cursive;
 }
@@ -131,13 +136,13 @@ header {
 .contenedor-logo .texto-logo .slogan-banner {
     margin-top: 3px;
     color: var(--texto-secundario);
-    font-size: 0.78rem;
+    font-size: 12.48px;
     line-height: 1.2;
 }
 
 .contenedor-logo .texto-logo .slogan-banner i {
     color: #CEA0FF;
-    font-size: 0.75rem;
+    font-size: 12px;
 }
 
 .links-navegacion ul {
@@ -163,7 +168,7 @@ header {
 .links-navegacion a {
     display: inline-block;
     color: #403A47;
-    font-size: 0.92rem;
+    font-size: 14.72px;
     font-weight: 700;
     transition: color 0.2s ease;
 }
@@ -174,20 +179,25 @@ header {
 
 .accion-navegacion {
     display: flex;
-    justify-content: space-evenly;
+    justify-content: flex-end;
     align-items: center;
-    width: 15%;
+    flex: 0 0 auto;
+    width: auto;
     margin-right: 0;
     gap: 12px;
 }
 
 .accion-navegacion .boton-secundario,
 .accion-navegacion .boton-secundario-reg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: auto;
     padding: 9px 16px;
     border: 1px solid #CEA0FF;
     border-radius: 12px;
     text-align: center;
+    white-space: nowrap;
     font-size: 0.95rem;
     font-weight: 700;
     transition: 0.2s ease;
@@ -221,6 +231,11 @@ header {
     margin-right: 0;
 }
 
+/* Oculta el espacio reservado al perfil cuando se muestran los botones de visitante. */
+.accion-navegacion ~ .acciones-usuario {
+    display: none;
+}
+
 .acciones-usuario .boton-mensajes {
     position: relative;
     display: inline-flex;
@@ -236,80 +251,179 @@ header {
     border-radius: 50%;
     background: #F5F0FA;
     color: var(--morado);
-    font-size: 1rem;
+    font-size: 16px;
     line-height: 1;
     box-shadow: 0 2px 7px rgba(50, 30, 70, 0.08);
-    transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .acciones-usuario .boton-mensajes i {
-    font-size: 1rem;
+    font-size: 16px;
     line-height: 1;
 }
 
-.acciones-usuario .boton-mensajes:hover {
-    background: #EBDDFA;
-    box-shadow: 0 3px 9px rgba(50, 30, 70, 0.12);
-    transform: translateY(-1px);
-}
-
-.boton-mensajes .contador-alertas {
-    position: absolute;
-    top: -3px;
-    right: -3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 17px;
-    height: 17px;
-    border: 2px solid var(--blanco);
-    border-radius: 50%;
-    background: #F75A5A;
-    color: var(--blanco);
-    font-family: "Nunito", sans-serif;
-    font-size: 0.62rem;
-    font-weight: 800;
-    line-height: 1;
-}
-
-.boton-mensajes:hover .contador-alertas {
-    background: #E94343;
-}
-
-.acciones-usuario .perfil-usuario {
+.perfil-usuario {
     display: flex;
     justify-content: center;
     align-items: center;
-    width: auto;
     gap: 9px;
 }
 
-.acciones-usuario .perfil-usuario img {
+.foto-usuario {
     width: 38px;
     height: 38px;
     border-radius: 50%;
     object-fit: cover;
+}
+
+.foto-iniciales {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #F0E8F8;
+    color: var(--morado);
+    font-size: 15.2px;
+    font-weight: 800;
     box-shadow: 0 2px 7px rgba(0, 0, 0, 0.12);
 }
 
-.acciones-usuario .perfil-usuario span {
-    color: var(--texto);
-    font-size: 0.9rem;
-    font-weight: 700;
+.perfil-usuario .info-usuario {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
 
-.acciones-usuario .perfil-usuario button {
-    display: inline-flex;
+.perfil-usuario strong {
+    max-width: 180px;
+    overflow: hidden;
+    color: var(--texto);
+    font-size: 13.76px;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.perfil-usuario small {
+    color: var(--texto-secundario);
+    font-size: 11.84px;
+}
+
+/*
+ * El panel lateral reproduce los componentes compartidos de configuracion.css.
+ * La columna conserva las mismas dimensiones, colores, iconos y estados activos.
+ * La ayuda y las rutas se mantienen dentro del mismo bloque que usa la referencia.
+ * El ancho exterior deja que el formulario existente ocupe el espacio restante.
+ * En tablet y móvil, las reglas inferiores convierten el menú en una cuadrícula.
+ * Su tipografía usa la escala fija de la referencia aunque el formulario escale.
+ * Los estilos solo apuntan a las clases del panel de usuario para no tocar el formulario.
+ */
+.contenedor-principal-reportes {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+    width: min(2200px, calc(100vw - clamp(32px, 3vw, 72px)));
+    margin: 0 auto;
+}
+
+.barra-lateral-reportes {
+    width: 100%;
+    min-width: 0;
+    margin-top: 30px;
+    padding: 0;
+}
+
+.navegacion-lateral-reportes {
+    overflow: hidden;
+    padding: 8px;
+    background: var(--blanco);
+    border: 1px solid #EEE9F8;
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(73, 43, 132, 0.06);
+}
+
+.elemento-navegacion-reportes {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    color: #39334D;
+    font-size: 14.56px;
+    font-weight: 700;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.elemento-navegacion-reportes i {
+    flex: 0 0 20px;
+    width: 20px;
+    color: var(--morado);
+    font-size: 16px;
+    text-align: center;
+}
+
+.elemento-navegacion-reportes:hover {
+    background: #F6F0FF;
+    color: var(--morado-oscuro);
+}
+
+.elemento-navegacion-reportes.activo {
+    background: var(--morado);
+    color: var(--blanco);
+}
+
+.elemento-navegacion-reportes.activo i {
+    color: var(--blanco);
+}
+
+.tarjeta-ayuda-reportes {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    margin-top: 20px;
+    padding: 18px 15px;
+    background: var(--blanco);
+    border: 1px solid #EEE9F8;
+    border-radius: 18px;
+    box-shadow: 0 8px 30px rgba(73, 43, 132, 0.05);
+}
+
+.icono-ayuda-reportes {
+    display: flex;
+    flex: 0 0 42px;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    margin: 0;
-    border: 0;
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
-    background: transparent;
+    background: #F2EAFF;
+    color: var(--morado);
+    font-size: 18.4px;
+}
+
+.informacion-ayuda-reportes h3 {
+    margin-bottom: 5px;
+    color: var(--texto);
+    font-size: 15.68px;
+    font-weight: 800;
+}
+
+.informacion-ayuda-reportes p {
+    margin-bottom: 8px;
     color: var(--texto-secundario);
-    font-size: 0.8rem;
+    font-size: 13.12px;
+}
+
+.enlace-soporte-reportes {
+    color: var(--morado);
+    font-size: 13.12px;
+    font-weight: 800;
+}
+
+.enlace-soporte-reportes:hover {
+    color: var(--morado-hover);
+    text-decoration: underline;
 }
 
 
@@ -324,6 +438,12 @@ header {
     padding-bottom: 56px;
     padding-left: 50px;
     padding-right: 50px;
+}
+
+.contenedor-principal-reportes > .contenido-crear-reporte {
+    width: 100%;
+    max-width: none;
+    margin: 0;
 }
 /* ======================
    RUTA DE NAVEGACIÓN
@@ -1026,7 +1146,14 @@ header {
 }
 
 
-/* 15. FOOTER */
+/*
+ * El footer conserva los mismos bloques y medidas de configuracion.css.
+ * Sus enlaces, iconos, jerarquía y colores corresponden al pie compartido.
+ * La imagen de onda y la cuadrícula usan las mismas proporciones de referencia.
+ * La tipografía conserva su escala fija para aislarla del tamaño fluido del formulario.
+ * Las reglas responsive se aplican abajo junto con los puntos de corte del menú.
+ * No se alteran las tarjetas ni los campos del formulario de creación de reportes.
+ */
 .footer {
     display: flex;
     flex-direction: column;
@@ -1044,7 +1171,6 @@ header {
 
 .footer-onda img {
     display: block;
-    position: static;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -1061,39 +1187,37 @@ header {
 
 .footer-logo {
     display: flex;
-    flex-direction: row;
     align-items: flex-start;
     gap: 12px;
 }
 
 .footer-logo .icono-logo2 {
     display: flex;
-    justify-content: center;
-    align-items: center;
     flex: 0 0 48px;
+    align-items: center;
+    justify-content: center;
     width: 48px;
     height: 48px;
-    margin: 5px 0 0;
-    padding: 0;
+    margin-top: 5px;
     border-radius: 13px;
     background: var(--blanco);
     color: var(--morado);
 }
 
 .footer-logo .icono-logo2 i {
-    font-size: 1.55rem;
+    font-size: 24.8px;
 }
 
 .footer-logo h2 {
     margin-bottom: 7px;
-    font-size: 2.2rem;
+    font-size: 35.2px;
     line-height: 1;
 }
 
 .footer-logo p {
     margin-bottom: 16px;
     color: #E5DFFF;
-    font-size: 0.88rem;
+    font-size: 14.08px;
     line-height: 1.5;
 }
 
@@ -1106,27 +1230,20 @@ header {
 .footer-redes a,
 .footer-redes span {
     display: flex;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
     width: 36px;
     height: 36px;
     border-radius: 50%;
     background: rgba(255, 255, 255, 0.12);
     color: var(--blanco);
-    font-size: 0.95rem;
-    transition: 0.2s ease;
-}
-
-.footer-redes a:hover {
-    background: var(--blanco);
-    color: #5B2ECF;
-    transform: translateY(-3px);
+    font-size: 15.2px;
 }
 
 .footer h3 {
     margin-bottom: 13px;
     color: var(--blanco);
-    font-size: 0.98rem;
+    font-size: 15.68px;
     font-weight: 800;
 }
 
@@ -1138,15 +1255,15 @@ header {
     margin-bottom: 9px;
 }
 
-.footer ul li a {
+.footer ul li a,
+.footer ul li .enlace-pendiente {
     color: #E5DFFF;
-    font-size: 0.82rem;
-    transition: color 0.2s ease, padding 0.2s ease;
+    font-size: 13.12px;
 }
 
 .footer ul li a:hover {
-    padding-left: 4px;
     color: var(--blanco);
+    text-decoration: underline;
 }
 
 .footer-contacto li {
@@ -1154,14 +1271,14 @@ header {
     align-items: flex-start;
     gap: 8px;
     color: #E5DFFF;
-    font-size: 0.8rem;
+    font-size: 12.8px;
     overflow-wrap: anywhere;
 }
 
 .footer-contacto i {
     flex: 0 0 16px;
     width: 16px;
-    margin: 3px 0 0;
+    margin-top: 3px;
     color: var(--blanco);
 }
 
@@ -1169,8 +1286,8 @@ header {
     display: flex;
     justify-content: center;
     align-items: center;
-    max-width: 1400px;
     width: 100%;
+    max-width: 1400px;
     margin: 0 auto;
     padding: 17px 20px;
     border-top: 1px solid rgba(255, 255, 255, 0.15);
@@ -1179,35 +1296,7 @@ header {
 
 .footer-inferior p {
     color: #E5DFFF;
-    font-size: 0.78rem;
-}
-
-
-.footer-redes span {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.12);
-    color: var(--blanco);
-    font-size: 0.95rem;
-}
-
-.footer-contacto a {
-    color: #E5DFFF;
-}
-
-.footer-contacto a:hover {
-    color: var(--blanco);
-    text-decoration: underline;
-}
-
-.footer .enlace-pendiente {
-    color: #E5DFFF;
-    font-size: 0.82rem;
-    opacity: 0.85;
+    font-size: 12.48px;
 }
 
 
@@ -1272,6 +1361,41 @@ header {
     font-size: 2rem;
 }
 
+/*
+ * La clase con-evidencias solo se activa cuando hay archivos seleccionados.
+ * El estado vacío conserva sus dimensiones y aspecto originales.
+ * Con fotos, el panel abre una fila flexible sin cambiar los estilos de la carga.
+ * Cada miniatura queda recortada dentro de una medida fija para evitar saltos.
+ * El contador ocupa una línea propia y permanece visible con lectores de pantalla.
+ * El estado arrastrando destaca el área de carga mientras se sueltan los archivos.
+ */
+.estado-sin-evidencias.con-evidencias {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 110px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-content: center;
+}
+
+.contador-evidencias-reporte {
+    width: 100%;
+    text-align: left;
+}
+
+.estado-sin-evidencias img {
+    width: 80px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 7px;
+}
+
+.zona-subir-evidencias.arrastrando {
+    outline: 3px dashed var(--morado);
+    outline-offset: 4px;
+}
+
 .boton-cancelar-reporte {
     text-decoration: none;
 }
@@ -1290,13 +1414,17 @@ header {
         justify-content: center;
     }
 
-    .links-navegacion {
-        flex: 1 1 100%;
-        order: 3;
+    .accion-navegacion {
+        margin-left: 0;
     }
 
     .links-navegacion ul {
-        gap: 8px 18px;
+        gap: 9px 16px;
+    }
+
+    .contenedor-principal-reportes {
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 20px;
     }
 
     .contenido-crear-reporte {
@@ -1329,28 +1457,6 @@ header {
 }
 
 @media screen and (max-width: 760px) {
-    header {
-        gap: 12px;
-        padding: 12px 18px;
-    }
-
-    .links-navegacion {
-        width: 100%;
-    }
-
-    .links-navegacion ul {
-        justify-content: center;
-        gap: 8px 14px;
-    }
-
-    .links-navegacion a {
-        font-size: 0.86rem;
-    }
-
-    .acciones-usuario {
-        gap: 10px;
-    }
-
     .contenido-crear-reporte {
         width: calc(100% - 30px);
         padding-top: 12px;
@@ -1440,30 +1546,9 @@ header {
         width: 100%;
     }
 
-    .footer-contenedor {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 22px;
-    }
 }
 
 @media screen and (max-width: 520px) {
-    .contenedor-logo .texto-logo h1 {
-        font-size: 2rem;
-    }
-
-    .contenedor-logo .icono-logo {
-        width: 44px;
-        height: 44px;
-        font-size: 1.5rem;
-    }
-
-    .acciones-usuario .perfil-usuario span {
-        max-width: 95px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
     .ruta-navegacion-reporte,
     .enlace-ruta-reporte,
     .ruta-actual-reporte {
@@ -1490,13 +1575,6 @@ header {
         font-size: 0.95rem;
     }
 
-    .footer-contenedor {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .footer-onda {
-        height: 55px;
-    }
 }
 
 
@@ -1582,4 +1660,439 @@ header {
     .campo-reporte textarea {
         font-size: 0.86rem;
     }
+}
+
+/*
+ * Estos puntos de corte mantienen el mismo menú y pie compartidos que la
+ * referencia: la barra lateral se vuelve una cuadrícula y la tarjeta de ayuda
+ * se oculta en tablet para dar espacio al formulario existente.
+ * En móvil pequeño, el nombre secundario del perfil y las columnas del footer
+ * se ajustan con los mismos umbrales y dimensiones de configuracion.css.
+ * Los valores de texto mantienen los equivalentes fijos de la referencia.
+ */
+@media screen and (max-width: 850px) {
+    .contenedor-principal-reportes {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(calc(100% - 36px), 760px);
+    }
+
+    .barra-lateral-reportes {
+        margin-top: 22px;
+    }
+
+    .barra-lateral-reportes {
+        order: 0;
+    }
+
+    .navegacion-lateral-reportes {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+    }
+
+    .elemento-navegacion-reportes {
+        justify-content: center;
+        min-height: 44px;
+        padding: 9px 7px;
+        font-size: 12.48px;
+    }
+
+    .elemento-navegacion-reportes i {
+        flex-basis: auto;
+        width: auto;
+    }
+
+    .tarjeta-ayuda-reportes {
+        display: none;
+    }
+}
+
+@media screen and (max-width: 650px) {
+    header {
+        gap: 13px 20px;
+        padding: 13px 16px;
+    }
+
+    .links-navegacion {
+        width: 100%;
+    }
+
+    .accion-navegacion {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-left: 0;
+    }
+
+    .links-navegacion ul {
+        gap: 8px 13px;
+    }
+
+    .links-navegacion a {
+        font-size: 13.12px;
+    }
+
+    .acciones-usuario {
+        margin: 0;
+    }
+
+    .contenedor-principal-reportes {
+        width: calc(100% - 24px);
+        gap: 17px;
+    }
+
+    .barra-lateral-reportes {
+        margin-top: 18px;
+    }
+
+    .navegacion-lateral-reportes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .elemento-navegacion-reportes {
+        justify-content: flex-start;
+        font-size: 12.8px;
+    }
+
+    .footer-contenedor {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 22px;
+        padding: 24px;
+    }
+
+    .footer-logo {
+        grid-column: 1 / -1;
+    }
+}
+
+@media screen and (max-width: 450px) {
+    .contenedor-logo .icono-logo {
+        width: 45px;
+        height: 45px;
+        font-size: 24.8px;
+    }
+
+    .contenedor-logo .texto-logo h1 {
+        font-size: 32px;
+    }
+
+    .contenedor-logo .slogan-banner {
+        font-size: 11.2px;
+    }
+
+    .perfil-usuario .info-usuario {
+        display: none;
+    }
+
+    .footer-contenedor {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .footer-onda {
+        height: 55px;
+    }
+}
+
+/* Ubicaci&oacute;n seleccionable: el texto sigue siendo editable si el mapa no carga. */
+.ubicacion-actual-reporte {
+    /* Se reutiliza la casilla existente para que el consentimiento GPS sea visible y opcional. */
+    display: flex;
+    margin: 0 0 12px;
+}
+
+.ubicacion-actual-reporte input {
+    /* Oculta solo la caja nativa y conserva el control en el recorrido del teclado. */
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.ubicacion-actual-reporte input:not(:checked) + .cuadro-checkbox-reporte {
+    background: #FFFFFF;
+    color: transparent;
+}
+
+.ubicacion-actual-reporte input:focus-visible + .cuadro-checkbox-reporte {
+    outline: 2px solid #2F73C7;
+    outline-offset: 2px;
+}
+
+.boton-gps-reporte {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin: 2px 0 4px;
+    padding: 9px 14px;
+    border: 1px solid #D8C8F0;
+    border-radius: 9px;
+    background: #F7F2FF;
+    color: var(--morado-oscuro);
+    font-size: 0.88rem;
+    font-weight: 800;
+}
+
+.boton-gps-reporte:hover:not(:disabled) {
+    background: #EEE4FC;
+}
+
+.boton-gps-reporte:disabled {
+    cursor: progress;
+    opacity: 0.7;
+}
+
+.estado-ubicacion-reporte {
+    margin: 0 0 12px;
+    color: var(--texto-secundario);
+    font-size: 0.8rem;
+}
+
+.nota-privacidad-ubicacion-reporte {
+    margin: -5px 0 13px;
+    color: #716A7A;
+    font-size: 0.78rem;
+    padding-top: 30px;
+}
+
+.campos-ubicacion-reporte,
+.campos-contacto-reporte {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.campos-contacto-reporte {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 12px;
+}
+
+.campo-direccion-reporte {
+    margin-top: 2px;
+}
+
+.mapa-ubicacion-reporte {
+    height: 320px;
+    margin-top: 8px;
+    background: #E8EDF0;
+    background-image: none;
+}
+
+.mapa-ubicacion-reporte::after,
+.marcador-mapa-reporte,
+.nombre-lugar-mapa,
+.boton-seleccionar-mapa {
+    display: none;
+}
+
+.mapa-leaflet-reporte {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    background: #E8EDF0;
+}
+
+.mapa-leaflet-reporte > p {
+    position: absolute;
+    inset: 40% 16px auto;
+    z-index: 2;
+    margin: 0;
+    color: #625B70;
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.controles-mapa-reporte {
+    z-index: 1000;
+}
+
+.etiqueta-coordenada-reporte {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 1000;
+    max-width: calc(100% - 90px);
+    padding: 7px 10px;
+    border: 1px solid #DDD8EA;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #4C2478;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.aviso-contacto-reporte {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #F6F3FF;
+    color: #645C94;
+    font-size: 0.83rem;
+}
+
+.aviso-contacto-reporte i {
+    margin-top: 3px;
+    color: var(--morado);
+}
+
+.consentimiento-contacto-reporte {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    color: #4A4378;
+    font-size: 0.84rem;
+    cursor: pointer;
+}
+
+.consentimiento-contacto-reporte input {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    margin-top: 2px;
+    accent-color: var(--morado);
+}
+
+.estado-archivos-reporte {
+    display: block;
+    min-height: 18px;
+    margin: 7px 0 10px;
+    color: var(--texto-secundario);
+    font-size: 0.78rem;
+}
+
+.elemento-vista-previa-foto {
+    position: relative;
+    display: flex;
+    flex: 0 0 150px;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+    padding: 6px;
+    border: 1px solid #E7DFF0;
+    border-radius: 9px;
+    background: #FFFFFF;
+}
+
+.estado-sin-evidencias .elemento-vista-previa-foto img {
+    display: block;
+    width: 100%;
+    height: 82px;
+    border-radius: 5px;
+    object-fit: cover;
+}
+
+.detalle-vista-previa-foto {
+    overflow: hidden;
+    padding-right: 20px;
+    color: #625B70;
+    font-size: 0.7rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.quitar-foto-reporte {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(48, 40, 58, 0.82);
+    color: #FFFFFF;
+}
+
+.quitar-foto-reporte:hover {
+    background: #A52F45;
+}
+
+@media screen and (max-width: 760px) {
+    .campos-ubicacion-reporte,
+    .campos-contacto-reporte {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media screen and (max-width: 520px) {
+    .campos-ubicacion-reporte,
+    .campos-contacto-reporte {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mapa-ubicacion-reporte {
+        height: 260px;
+    }
+
+    .elemento-vista-previa-foto {
+        flex-basis: calc(50% - 8px);
+    }
+}
+/*
+ * Este panel opcional separa el analisis privado de las evidencias del reporte.
+ * La vista previa y el consentimiento solo se usan si la persona pide el analisis.
+ * Los avisos accesibles y sugerencias conservan el estilo visual de MonPet.
+ * La imagen de muestra respeta el ancho del formulario y su proporcion original.
+ * Las reglas moviles permiten elegir el archivo sin desbordar horizontalmente.
+ * Estas reglas no modifican los campos ni el envio principal del reporte.
+ */
+.analisis-raza-reporte {
+    display: grid;
+    gap: 9px;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid #e5d8f8;
+    border-radius: 12px;
+    background: #fbf8ff;
+}
+.analisis-raza-reporte h3 { margin: 0; color: #39275f; font-size: 1.08rem; line-height: 1.3; }
+.analisis-raza-reporte > p { margin: 0; color: #655b73; line-height: 1.4; }
+.selector-foto-analisis {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px dashed #9a7aca;
+    border-radius: 8px;
+    color: #53358a;
+    cursor: pointer;
+}
+.selector-foto-analisis input { width: min(100%, 300px); margin-left: auto; }
+.vista-previa-analisis { display: block; width: 112px; height: 78px; max-height: none; margin: 0; border-radius: 8px; object-fit: cover; }
+.vista-previa-analisis[hidden], .sugerencias-analisis-raza[hidden] { display: none !important; }
+.consentimiento-analisis-raza { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: #514960; line-height: 1.35; cursor: pointer; }
+.consentimiento-analisis-raza input { flex: 0 0 auto; margin-top: 3px; accent-color: #7646bd; }
+.boton-analizar-raza, .boton-sugerencia-raza {
+    min-height: 36px;
+    padding: 7px 12px;
+    border: 1px solid #7445b5;
+    border-radius: 8px;
+    background: #7445b5;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+.boton-analizar-raza:disabled { opacity: .65; cursor: wait; }
+.estado-analisis-raza { margin: 0 !important; color: #514960; }
+.estado-analisis-raza:empty { display: none; }
+.sugerencias-analisis-raza { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.boton-sugerencia-raza { background: white; color: #60369b; }
+.boton-sugerencia-raza:hover { background: #efe6fb; }
+.boton-quitar-sugerencia-raza { border-color: #b7a8c9; color: #514960; }
+@media (max-width: 600px) {
+    .analisis-raza-reporte { padding: 10px; }
+    .selector-foto-analisis { align-items: flex-start; }
+    .selector-foto-analisis input { width: 100%; max-width: 100%; margin-left: 0; }
 }

@@ -1,0 +1,15 @@
+/* Estilos propios de la página 404, con la paleta morada y las tipografías MonPet. */
+:root { --morado-404: #8054C7; --tinta-404: #2F2638; --fondo-404: #F8F5FC; }
+* { box-sizing: border-box; }
+body { min-height: 100vh; margin: 0; background: var(--fondo-404); color: var(--tinta-404); font-family: Nunito, Arial, sans-serif; }
+.encabezado-404 { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px clamp(18px, 5vw, 72px); background: #fff; box-shadow: 0 3px 16px rgba(54, 35, 74, .08); }
+.logo-404 { display: inline-flex; align-items: center; gap: 10px; color: var(--morado-404); font-size: 1.45rem; text-decoration: none; }
+.logo-404 span { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--morado-404); color: #fff; }
+.contenido-404 { display: flex; min-height: calc(100vh - 84px); align-items: center; justify-content: center; flex-direction: column; padding: 48px 20px; text-align: center; }
+.icono-404 { display: grid; width: 112px; height: 112px; place-items: center; border-radius: 50%; background: #EEE6FA; color: var(--morado-404); font-size: 3rem; }
+.codigo-404 { margin: 22px 0 8px; color: var(--morado-404); font-size: .95rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.contenido-404 h1 { max-width: 700px; margin: 0; font-size: clamp(1.8rem, 4vw, 2.7rem); }
+.contenido-404 > p:not(.codigo-404) { max-width: 540px; margin: 14px 0 26px; color: #655B70; line-height: 1.6; }
+.boton-inicio-404 { display: inline-flex; align-items: center; gap: 9px; padding: 13px 20px; border-radius: 10px; background: var(--morado-404); color: #fff; font-weight: 800; text-decoration: none; }
+.boton-inicio-404:hover { background: #6F44B9; }
+@media (max-width: 800px) { .encabezado-404 { align-items: flex-start; flex-direction: column; } }

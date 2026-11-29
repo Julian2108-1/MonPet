@@ -14,6 +14,9 @@ require_once __DIR__ . '/config/database.php';
 // 3. Cargar las rutas
 require_once __DIR__ . '/routes/mascotas.php';
 require_once __DIR__ . '/routes/adopciones.php';
+require_once __DIR__ . '/routes/razas.php';
+require_once __DIR__ . '/routes/favoritos.php';
+require_once __DIR__ . '/routes/geocoding.php';
 
 // 4. Identificar el metodo HTTP
 $metodo = $_SERVER['REQUEST_METHOD'];
@@ -33,6 +36,13 @@ if ($base !== '' && strpos($uri, $base) === 0) {
 }
 
 $ruta = '/' . trim($uri, '/');
+// Permite tanto el rewrite /api/recurso como el acceso directo /api/index.php/recurso.
+if (strpos($ruta, '/index.php/') === 0) {
+    $ruta = substr($ruta, strlen('/index.php'));
+} elseif ($ruta === '/index.php') {
+    $ruta = (string) ($_GET['ruta'] ?? '/');
+}
+$ruta = '/' . trim($ruta, '/');
 
 // 8. Ejecutar la ruta correspondiente
 $atendida = manejarRutaMascotas(
@@ -47,6 +57,15 @@ if (!$atendida) {
         $ruta,
         $conexion
     );
+}
+if (!$atendida) {
+    $atendida = manejarRutaRazas($metodo, $ruta);
+}
+if (!$atendida) {
+    $atendida = manejarRutaFavoritos($metodo, $ruta, $conexion);
+}
+if (!$atendida) {
+    $atendida = manejarRutaGeocodificacion($metodo, $ruta);
 }
 // 9. Si la ruta no existe, devolver error 404
 if (!$atendida) {

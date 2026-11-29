@@ -20,32 +20,27 @@ $tipos = mysqli_query(
         crossorigin="anonymous" referrerpolicy="no-referrer" />
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <title>Registro - MonPet</title>
-    <link rel="stylesheet" href="../css/estilo_registro.css">
+    <link rel="stylesheet" href="../css/estilo_registro.css?v=20261128-4">
+    <link rel="stylesheet" href="../css/componentes_compartidos.css">
+    <link rel="stylesheet" href="../css/footer_compartido.css">
 </head>
 
 <body>
     <header class="menu">
         <div class="contenedor-logo">
-            <div class="icono-logo">
-                <i class="fa-solid fa-paw"></i>
-            </div>
-            <div class="texto-logo">
-                <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
-                <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart"></i></p>
-            </div>
+            <a href="../index.php" aria-label="Ir al inicio de MonPet">
+                <div class="icono-logo">
+                    <i class="fa-solid fa-paw" aria-hidden="true"></i>
+                </div>
+                <div class="texto-logo">
+                    <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
+                    <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart" aria-hidden="true"></i></p>
+                </div>
+            </a>
         </div>
-        <nav class="links-navegacion">
-            <ul>
-                <li><a href="../index.php" class="active">Inicio</a></li>
-                <li><a href="../paginas/adopcion.php">Adopción</a></li>
-                <li><a href="../paginas/reportes_comunidad.php">Reportes</a></li>
-                <li><a href="../paginas/Refugios.php">Refugios</a></li>
-                <li><a href="../paginas/Jornadas.php">Jornadas</a></li>
-                <li><a href="../paginas/Nosotros.php">Nosotros</a></li>
-            </ul>
-        </nav>
-        <div class="accion-navegacion">
-            <a href="../index.php" class="boton-secundario">Volver al Inicio</a>
+        <div class="accion-navegacion" aria-label="Acciones de navegación">
+            <a href="../index.php" class="boton-secundario"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Volver al inicio</a>
+            <a href="iniciar_sesion.php" class="boton-secundario-reg">Iniciar Sesion</a>
         </div>
     </header>
     <main class="contenido-registro">
@@ -369,7 +364,7 @@ $tipos = mysqli_query(
                                 En MonPet cuidamos tus datos y nunca los compartimos
                                 con terceros.
                                 Consulta nuestra
-                                <a href="#">Política de Privacidad.</a>
+                                <a href="no_disponible.php?seccion=privacidad">Política de Privacidad.</a>
                             </p>
 
                         </div>
@@ -408,6 +403,12 @@ $tipos = mysqli_query(
             </footer>
         </section>
     </main>
+
+    <footer class="footer footer-solo-legal">
+        <div class="footer-inferior">
+            <p>© <?= date('Y') ?> MonPet. Todos los derechos reservados.</p>
+        </div>
+    </footer>
 
     <script src="../js/registro.js"></script>
 </body>

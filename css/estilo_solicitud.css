@@ -86,7 +86,7 @@ header {
     flex-shrink: 0;
 }
 
-.contenedor-logo > a {
+.contenedor-logo>a {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -732,7 +732,7 @@ header {
     color: var(--morado);
 }
 
-.formulario-solicitud-adopcion fieldset > p {
+.formulario-solicitud-adopcion fieldset>p {
     margin: 0 0 12px;
     color: var(--texto-secundario);
     font-size: 0.92rem;
@@ -746,8 +746,8 @@ header {
     margin-bottom: 12px;
 }
 
-.fila-campos-personales > div,
-.fila-direccion > div {
+.fila-campos-personales>div,
+.fila-direccion>div {
     min-width: 0;
 }
 
@@ -1304,6 +1304,7 @@ header {
         opacity: 0;
         transform: translateY(5px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -1336,7 +1337,7 @@ header {
     color: #7542B8;
 }
 
-.grupo-resumen + .grupo-resumen {
+.grupo-resumen+.grupo-resumen {
     margin-top: 20px;
     padding-top: 17px;
     border-top: 1px solid #E8E1EE;
@@ -1775,6 +1776,7 @@ header {
 
 /* 19. PANTALLAS GRANDES: MONITORES DE 2000 PX O MAS (INCLUYE 2252 x 1440) */
 @media screen and (min-width: 2000px) {
+
     /* ENCABEZADO */
     header {
         min-height: 96px;
@@ -1968,6 +1970,7 @@ header {
 
 /* 20. ACCESIBILIDAD: REDUCIR ANIMACIONES */
 @media (prefers-reduced-motion: reduce) {
+
     *,
     *::before,
     *::after {
@@ -2114,14 +2117,17 @@ header {
 
 /* 23. TIPOGRAFIA ADAPTATIVA PARA ESCRITORIOS AMPLIOS */
 @media screen and (min-width: 1200px) {
+
     /* Escala suavemente los elementos definidos en rem sin agrandar
        de forma brusca la interfaz en monitores de mayor resolución. */
     html {
         font-size: clamp(16px, calc(15px + 0.15vw), 18.2px);
     }
+
     .pagina-solicitud-adopcion {
         padding: 30px;
     }
+
     .encabezado-solicitud .informacion-solicitud h2 {
         font-size: clamp(2.3rem, 1.9vw, 2.8rem);
     }
@@ -2404,5 +2410,307 @@ header {
 
     .contenido-paso-adopcion p {
         font-size: clamp(0.95rem, 0.86vw, 1.12rem) !important;
+    }
+}
+
+/*
+ * Mantiene los campos nuevos de vivienda dentro de los colores y bordes de adopción.
+ * Las respuestas Sí/No quedan agrupadas visualmente sin cambiar su selección única.
+ * Los adjuntos independientes muestran nombre y botón para limpiar o reemplazar.
+ * Los mensajes de sesión distinguen errores y avisos para orientar al solicitante.
+ * Textareas y radios heredan la tipografía, los radios y los tonos ya definidos.
+ * Estas reglas se limitan al formulario y no alteran componentes de otras páginas.
+ * El diseño conserva la distribución responsiva que ya usa la solicitud.
+ */
+.campo-adopcion-opciones {
+    margin: 14px 0;
+    padding: 14px 16px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: var(--lila-suave);
+}
+
+.campo-adopcion-opciones p {
+    margin-bottom: 6px;
+    color: var(--texto);
+    font-weight: 800;
+}
+
+.campo-adopcion-opciones label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 6px 20px 0 0;
+    font-weight: 600;
+}
+
+.campo-adopcion-opciones input[type="radio"] {
+    accent-color: var(--morado);
+}
+
+.grupo-vivienda-adopcion textarea {
+    display: block;
+    width: 100%;
+    min-height: 100px;
+    padding: 12px;
+    border: 1px solid var(--borde);
+    border-radius: 9px;
+    background: var(--blanco);
+    color: var(--texto);
+    resize: vertical;
+}
+
+.campo-archivo-obligatorio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px;
+    border: 1px dashed var(--morado);
+    border-radius: 10px;
+    background: var(--lila-suave);
+}
+
+.campo-archivo-obligatorio input[type="file"] {
+    max-width: 100%;
+    color: var(--texto-secundario);
+}
+
+.campo-archivo-obligatorio small {
+    color: var(--texto-secundario);
+    overflow-wrap: anywhere;
+}
+
+.campo-archivo-obligatorio button {
+    grid-row: span 2;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: var(--lila);
+    color: var(--morado-oscuro);
+    font-weight: 800;
+}
+
+.mensaje-formulario-adopcion {
+    margin: 12px 0;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: var(--lila);
+    color: var(--morado-oscuro);
+}
+
+.mensaje-formulario-adopcion.error {
+    background: #fff0f0;
+    color: #982a3f;
+}
+
+@media (max-width: 600px) {
+    .campo-archivo-obligatorio {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .campo-archivo-obligatorio button {
+        grid-row: auto;
+    }
+}
+
+/* AJUSTES LOCALES DEL ENCABEZADO COMPARTIDO:
+   Igualan menú, logotipo y perfil a las medidas de referencia de Configuración.
+   Se usan px para aislar el encabezado del escalado global de rem del formulario.
+   Los breakpoints y las reglas del contenido responsive permanecen intactos. */
+@media screen and (min-width: 761px) {
+    body>header .contenedor-logo .icono-logo {
+        font-size: 28.8px !important;
+        /* 1.8rem con base de 16px */
+    }
+
+    body>header .contenedor-logo .texto-logo h1 {
+        font-size: 37.6px !important;
+        /* 2.35rem con base de 16px */
+    }
+
+    body>header .contenedor-logo .texto-logo .slogan-banner {
+        font-size: 12.48px !important;
+        /* 0.78rem con base de 16px */
+    }
+
+    body>header .contenedor-logo .texto-logo .slogan-banner i {
+        font-size: 12px !important;
+        /* 0.75rem con base de 16px */
+    }
+
+    body>header nav.links-navegacion a {
+        font-size: 14.72px !important;
+        /* 0.92rem con base de 16px */
+    }
+
+    body>header .acciones-usuario .perfil-usuario {
+        gap: 9px !important;
+    }
+
+    body>header .acciones-usuario .perfil-usuario img,
+    body>header .acciones-usuario .perfil-usuario .foto-usuario {
+        flex: 0 0 38px !important;
+        width: 38px !important;
+        min-width: 38px !important;
+        height: 38px !important;
+    }
+
+    body>header .acciones-usuario .perfil-usuario .foto-iniciales {
+        font-size: 15.2px !important;
+        /* 0.95rem con base de 16px */
+        font-weight: 800 !important;
+    }
+
+    body>header .acciones-usuario .perfil-usuario .info-usuario strong {
+        font-size: 13.76px !important;
+        /* 0.86rem con base de 16px */
+        font-weight: 800 !important;
+    }
+
+    body>header .acciones-usuario .perfil-usuario .info-usuario small {
+        font-size: 11.84px !important;
+        /* 0.74rem con base de 16px */
+    }
+}
+
+/* AJUSTE LOCAL DEL FOOTER COMPARTIDO:
+   Mantiene los tamaños tipográficos equivalentes a la base de 16 px.
+   Evita que el escalado global de html en escritorios amplios agrande el footer.
+   No modifica columnas, espacios, colores, imágenes ni breakpoints responsivos. */
+body footer.footer {
+    font-size: 16px !important;
+}
+
+body footer.footer .footer-logo .icono-logo2 i {
+    font-size: 24.8px !important;
+    /* 1.55rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-contenedor .footer-logo h2 {
+    font-size: 35.2px !important;
+    /* 2.2rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-contenedor .footer-logo p {
+    font-size: 14.08px !important;
+    /* 0.88rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-contenedor .footer-redes a {
+    font-size: 15.2px !important;
+    /* 0.95rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-contenedor h3 {
+    font-size: 15.68px !important;
+    /* 0.98rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-contenedor ul li a {
+    font-size: 13.12px !important;
+    /* 0.82rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-contenedor .footer-contacto li {
+    font-size: 12.8px !important;
+    /* 0.8rem sobre una base de 16 px */
+}
+
+body footer.footer .footer-inferior p {
+    font-size: 12.48px !important;
+    /* 0.78rem sobre una base de 16 px */
+}
+
+/* =========================================================
+   AJUSTES LOCALES: ACCESOS DE VISITANTE Y AVATAR
+   Basados en la distribución del encabezado de Configuración.
+   No cambian los formularios ni sus breakpoints existentes.
+   ========================================================= */
+body > header > .accion-navegacion {
+    display: flex;
+    flex: 0 0 auto;
+    width: auto;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+}
+
+body > header > .accion-navegacion .boton-secundario,
+body > header > .accion-navegacion .boton-secundario-reg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 126px;
+    min-height: 42px;
+    height: auto;
+    padding: 9px 16px;
+    border: 1px solid #CEA0FF;
+    border-radius: 12px;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+
+body > header > .accion-navegacion .boton-secundario {
+    background: #FFFFFF;
+    color: #30283A;
+}
+
+body > header > .accion-navegacion .boton-secundario-reg {
+    background: #7542B8;
+    border-color: #7542B8;
+    color: #FFFFFF;
+}
+
+body > header > .accion-navegacion .boton-secundario:hover,
+body > header > .accion-navegacion .boton-secundario-reg:hover {
+    background: #62339B;
+    border-color: #62339B;
+    color: #FFFFFF;
+}
+
+/* El selector de span del perfil no debe volver negra la inicial. */
+body > header .acciones-usuario .perfil-usuario .foto-iniciales {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #F0E8F8 !important;
+    color: #7542B8 !important;
+    font-family: "Nunito", sans-serif !important;
+    font-size: 0.95rem !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+}
+
+@media (max-width: 1100px) {
+    body > header > .accion-navegacion {
+        margin: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    body > header > .accion-navegacion {
+        flex: 0 0 100%;
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 0;
+        padding: 0 0 4px;
+    }
+
+    body > header > .accion-navegacion .boton-secundario,
+    body > header > .accion-navegacion .boton-secundario-reg {
+        min-width: 126px;
+        min-height: 40px;
+        font-size: 0.86rem;
     }
 }

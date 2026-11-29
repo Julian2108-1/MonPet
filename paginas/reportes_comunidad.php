@@ -1,3 +1,24 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$monpetTieneSesionPagina = trim((string) ($_SESSION['documento_usuario'] ?? '')) !== '';
+$monpetNombrePerfil = trim((string) ($_SESSION['nombres'] ?? '') . ' ' . (string) ($_SESSION['apellidos'] ?? ''));
+if ($monpetNombrePerfil === '') {
+    $monpetNombrePerfil = 'Mi cuenta';
+}
+$monpetInicialPerfil = 'U';
+if ($monpetNombrePerfil !== 'Mi cuenta') {
+    $monpetLetraPerfil = function_exists('mb_substr')
+        ? mb_substr($monpetNombrePerfil, 0, 1, 'UTF-8')
+        : substr($monpetNombrePerfil, 0, 1);
+    $monpetInicialPerfil = function_exists('mb_strtoupper')
+        ? mb_strtoupper($monpetLetraPerfil, 'UTF-8')
+        : strtoupper($monpetLetraPerfil);
+}
+$monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+?>
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5,49 +26,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reportes de la comunidad - MonPet</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-    <link rel="stylesheet" href="../css/estilo_reportes.css">
+    <link rel="stylesheet" href="../css/estilo_reportes.css?v=20261129-menu-ajuste">
+    <link rel="stylesheet" href="../css/componentes_compartidos.css?v=20261129-menu-ajuste">
+    <link rel="stylesheet" href="../css/footer_compartido.css?v=20261129-menu-ajuste">
 </head>
 <body>
 <header>
-      <div class="contenedor-logo">
-        <a href="../index.php">
-        <div class="icono-logo">
-          <i class="fa-solid fa-paw"></i>
-        </div>
-        <div class="texto-logo">
-         <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
-          <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart"></i></p>
-          </a>
-        </div>
-      </div>
-      <nav class="links-navegacion">
-        <ul>
-            <li><a href="../index.php">Inicio</a></li>
-            <li><a href="../paginas/adopcion.php">Adopción</a></li>
-            <li><a href="../paginas/reportes_comunidad.php">Reportes</a></li>
-            <li><a href="../paginas/Refugios.php">Refugios</a></li>
-            <li><a href="../paginas/Jornadas.php">Jornadas</a></li>
-            <li><a href="../paginas/Nosotros.php">Nosotros</a></li>
-        </ul>
-      </nav>
-      <div class="acciones-usuario">
-            <button class="boton-notificaciones">
-                <i class="fa-solid fa-bell"></i>
+    <div class="contenedor-logo">
+        <a href="../index.php" aria-label="Ir al inicio de MonPet">
+            <div class="icono-logo"><i class="fa-solid fa-paw" aria-hidden="true"></i></div>
+            <div class="texto-logo">
+                <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
+                <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart" aria-hidden="true"></i></p>
+            </div>
+        </a>
+    </div>
+
+    <?php
+    // Los enlaces y botones de visitante se muestran mediante el menú compartido.
+    $monpetVisitanteAccionesComoBotones = true;
+    require __DIR__ . '/../includes/menu_horizontal.php';
+    ?>
+
+    <?php if ($monpetTieneSesionPagina): ?>
+        <div class="acciones-usuario">
+            <button class="boton-notificaciones" type="button" aria-label="Notificaciones">
+                <i class="fa-solid fa-bell" aria-hidden="true"></i>
             </button>
-            <button class="boton-mensajes">
-                <i class="fa-regular fa-bell"></i>
+            <button class="boton-mensajes" type="button" aria-label="Mensajes">
+                <i class="fa-regular fa-bell" aria-hidden="true"></i>
                 <span class="contador-alertas">2</span>
             </button>
-
-            <div class="perfil-usuario">
-                <img src="../img/perfil.jpg" alt="Imagen_perfil">
-                <span>Hola, Laura</span>
-                <button>
-                <i class="fa-solid fa-chevron-down"></i>
-                </button>
-            </div>
+            <a class="perfil-usuario" href="configuracion.php" aria-label="Abrir mi cuenta">
+                <span class="foto-usuario foto-iniciales"><?= $monpetEscaparPerfil($monpetInicialPerfil) ?></span>
+                <span class="info-usuario">
+                    <strong><?= $monpetEscaparPerfil($monpetNombrePerfil) ?></strong>
+                    <small>Mi cuenta</small>
+                </span>
+            </a>
         </div>
-    </header>
+    <?php endif; ?>
+</header>
             <div class="migas-pan-reportes">
                 <a href="../index.php"><i class="fa-solid fa-house"></i>Inicio</a>
                 <i class="fa-solid fa-chevron-right separador-miga-reportes"></i>
@@ -62,7 +81,7 @@
             <section class="bloque-comunidad">
                 <h2 class="titulo-comunidad">Comunidad</h2>
 
-                <a href="#" class="enlace-comunidad">
+                <a href="no_disponible.php?seccion=consejos-seguridad" class="enlace-comunidad">
                     <span class="icono-comunidad"><i class="fa-solid fa-shield-cat"></i></span>
                     <span class="texto-enlace">
                         <strong>Consejos de seguridad</strong>
@@ -70,7 +89,7 @@
                     </span>
                 </a>
 
-                <a href="#" class="enlace-comunidad">
+                <a href="no_disponible.php?seccion=como-reportar" class="enlace-comunidad">
                     <span class="icono-comunidad"><i class="fa-regular fa-file-lines"></i></span>
                     <span class="texto-enlace">
                         <strong>Cómo reportar</strong>
@@ -78,7 +97,7 @@
                     </span>
                 </a>
 
-                <a href="#" class="enlace-comunidad">
+                <a href="no_disponible.php?seccion=eventos" class="enlace-comunidad">
                     <span class="icono-comunidad"><i class="fa-brands fa-meetup"></i></span>
                     <span class="texto-enlace">
                         <strong>Eventos</strong>
@@ -86,7 +105,7 @@
                     </span>
                 </a>
 
-                <a href="#" class="enlace-comunidad">
+                <a href="no_disponible.php?seccion=noticias" class="enlace-comunidad">
                     <span class="icono-comunidad"><i class="fa-regular fa-newspaper"></i></span>
                     <span class="texto-enlace">
                         <strong>Noticias</strong>
@@ -94,7 +113,7 @@
                     </span>
                 </a>
 
-                <a href="#" class="enlace-comunidad">
+                <a href="no_disponible.php?seccion=blog" class="enlace-comunidad">
                     <span class="icono-comunidad"><i class="fa-solid fa-blog"></i></span>
                     <span class="texto-enlace">
                         <strong>Blog</strong>
@@ -112,7 +131,7 @@
                 <div class="informacion-ayuda-reportes">
                     <h3>¿Necesitas ayuda?</h3>
                     <p>Estamos aquí para ayudarte.</p>
-                    <a href="#" class="enlace-soporte-reportes">Contactar soporte <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                    <a href="no_disponible.php?seccion=contacto" class="enlace-soporte-reportes">Contactar soporte <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                 </div>
             </div>
         </aside>
@@ -365,7 +384,7 @@
                 <p>✓ &nbsp; No te expongas al intentar rescatar un animal solo.</p>
                 <p>✓ &nbsp; Verifica la zona antes de acercarte.</p>
                 <p>✓ &nbsp; Contacta a las autoridades si es necesario.</p>
-                <a href="#" class="enlace-consejos">Ver más consejos&nbsp; →</a>
+                <a href="consejos_cuidado.php" class="enlace-consejos">Ver más consejos&nbsp; →</a>
             </section>
 
             <section class="tarjeta-guia">
@@ -390,106 +409,13 @@
                     <span>4</span>
                     <p>Nuestro equipo revisará tu reporte.</p>
                 </div>
-                <a href="#" class="enlace-guia">Ver guía completa&nbsp; →</a>
+                <a href="no_disponible.php?seccion=guia-reportes" class="enlace-guia">Ver guía completa&nbsp; →</a>
             </section>
         </aside>
     </main>
 
 
-<footer class="footer">
-
-    <div class="footer-onda">
-        <img src="/img/fondo_onda_2.png" alt="">
-    </div>
-
-    <div class="footer-contenedor">
-
-        <div class="footer-logo">
-        <div class="icono-logo2">
-          <i class="fa-solid fa-paw"></i>
-        </div>
-        <div class="footer-informacion">
-            <h2>MonPet</h2>
-            <p>
-                Conectamos corazones para que cada <br>mascota
-                encuentre un hogar lleno<br>de amor y cuidado.
-            </p>
-
-            <div class="footer-redes">
-                <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
-                <a href="#"><i class="fa-brands fa-instagram"></i></a>
-                <a href="#"><i class="fa-brands fa-tiktok"></i></a>
-                <a href="#"><i class="fa-brands fa-youtube"></i></a>
-            </div>
-            </div>
-        </div>
-
-        <div class="footer-enlaces">
-            <h3>Enlaces rápidos</h3>
-
-            <ul>
-                <li><a href="../index.php">Inicio</a></li>
-                <li><a href="../paginas/adopcion.php">Adopción</a></li>
-                <li><a href="../paginas/reportes_comunidad.php">Reportes</a></li>
-                <li><a href="../paginas/Refugios.php">Refugios</a></li>
-                <li><a href="../paginas/Nosotros.php">Nosotros</a></li>
-            </ul>
-        </div>
-
-        <div class="footer-ayuda">
-            <h3>Ayuda</h3>
-
-            <ul>
-                <li><a href="../paginas/preguntas_frecuentes.php">Preguntas frecuentes</a></li>
-                <li><a href="../paginas/como_adoptar.php">Cómo adoptar</a></li>
-                <li><a href="../paginas/consejos_cuidado.php">Consejos de cuidado</a></li>
-                <li><a href="../paginas/contáctanos.php">Contáctanos</a></li>
-            </ul>
-        </div>
-
-        <div class="footer-legal">
-            <h3>Información legal</h3>
-
-            <ul>
-                <li><a href="#">Términos y condiciones</a></li>
-                <li><a href="#">Política de privacidad</a></li>
-                <li><a href="#">Aviso legal</a></li>
-            </ul>
-        </div>
-
-        <div class="footer-contacto">
-            <h3>Contacto</h3>
-
-            <ul>
-                <li>
-                    <i class="fa-solid fa-location-dot"></i>
-                    Bogotá, Colombia
-                </li>
-
-                <li>
-                    <i class="fa-solid fa-envelope"></i>
-                    contacto@monpet.com
-                </li>
-
-                <li>
-                    <i class="fa-solid fa-phone"></i>
-                    +57 300 123 4567
-                </li>
-
-                <li>
-                    <i class="fa-regular fa-clock"></i>
-                    Lun - Vie: 8:00 a.m. - 6:00 p.m.
-                </li>
-            </ul>
-        </div>
-
-    </div>
-
-    <div class="footer-inferior">
-        <p>© 2026 MonPet. Todos los derechos reservados.</p>
-    </div>
-
-</footer>
+<?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
 
 </body>
 </html>

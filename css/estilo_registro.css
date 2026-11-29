@@ -586,3 +586,407 @@ PIE DEL FORMULARIO
 .pie-formulario a:hover {
     text-decoration: underline;
 }
+
+/* =========================================================
+   AJUSTES RESPONSIVOS MONPET - REGISTRO
+   ========================================================= */
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    height: auto;
+    overflow-x: hidden;
+    background: #F9F6FC;
+}
+
+header.encabezado-formulario {
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    justify-content: flex-start;
+    gap: 14px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+header.menu {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 82px;
+    height: auto;
+    gap: 18px;
+    padding: 12px clamp(18px, 3vw, 48px);
+    border-radius: 0 0 20px 20px;
+    background: #FFFFFF;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .07);
+}
+
+.accion-navegacion {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    align-items: center;
+    width: auto;
+    gap: 12px;
+    margin: 0;
+}
+
+.accion-navegacion .boton-secundario,
+.accion-navegacion .boton-secundario-reg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 126px;
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 1px solid #CEA0FF;
+    border-radius: 12px;
+    font: 700 .9rem/1.25 "Nunito", sans-serif;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: .2s ease;
+}
+
+.accion-navegacion .boton-secundario { background: #FFFFFF; color: #30283A; }
+.accion-navegacion .boton-secundario-reg { background: #7542B8; border-color: #7542B8; color: #FFFFFF; }
+.accion-navegacion .boton-secundario:hover,
+.accion-navegacion .boton-secundario-reg:hover { background: #62339B; border-color: #62339B; color: #FFFFFF; }
+.accion-navegacion .boton-secundario i { margin-right: 7px; font-size: .85rem; }
+
+.contenido-registro {
+    display: grid;
+    grid-template-columns: minmax(310px, .88fr) minmax(0, 1.12fr);
+    align-items: stretch;
+    gap: clamp(18px, 2.2vw, 32px);
+    width: min(1440px, calc(100% - 48px));
+    margin: clamp(18px, 2vw, 30px) auto;
+    flex: 1 0 auto;
+}
+
+/* Fondo pastel facilitado: solo se coloca detrás del panel izquierdo */
+.panel-bienvenida {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    min-height: 760px;
+    overflow: hidden;
+    padding: clamp(24px, 2.8vw, 40px);
+    border-radius: 20px;
+    background-color: #F7F1FF;
+    background-image: url("../img/fondo_registro_lavanda.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+}
+
+.panel-bienvenida .etiqueta-comunidad {
+    position: relative;
+    z-index: 2;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 16px;
+    padding: 7px 13px;
+    border-radius: 18px;
+    background: #EAE1FE;
+    color: #6734AE;
+    font-size: .82rem;
+}
+
+.panel-bienvenida .titulo-bienvenida {
+    position: relative;
+    z-index: 2;
+    margin: 0 0 12px;
+    padding: 0;
+    font-size: clamp(2rem, 2.8vw, 3.1rem);
+    line-height: 1.05;
+    color: #1D1B35;
+}
+
+.panel-bienvenida .titulo-bienvenida span { color: #8645CC; }
+
+.panel-bienvenida .descripcion-bienvenida {
+    position: relative;
+    z-index: 2;
+    width: min(100%, 420px);
+    margin: 0 0 12px;
+    color: #5F5A70;
+    font-size: clamp(.92rem, 1vw, 1.04rem);
+    line-height: 1.55;
+}
+
+.panel-bienvenida .descripcion-bienvenida br { display: none; }
+
+.panel-bienvenida .ilustracion-mascotas {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 1 1 260px;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    min-height: 235px;
+    max-height: 380px;
+}
+
+.panel-bienvenida .ilustracion-mascotas img {
+    position: static;
+    right: auto;
+    bottom: auto;
+    display: block;
+    width: min(100%, 520px);
+    max-height: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.panel-bienvenida .tarjeta-estadisticas {
+    position: relative;
+    z-index: 3;
+    top: auto;
+    left: auto;
+    width: 100%;
+    max-width: 620px;
+    margin: -18px auto 0;
+    padding: 17px 18px;
+    border-radius: 17px;
+    background: rgba(255,255,255,.94);
+    box-shadow: 0 8px 24px rgba(57, 34, 87, .13);
+}
+
+.tarjeta-estadisticas h3 { margin-bottom: 13px; color: #7B42B6; font-size: .98rem; }
+.tarjeta-estadisticas .estadisticas-comunidad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tarjeta-estadisticas .estadistica-adopcion { min-width: 0; gap: 4px; }
+.estadistica-adopcion .icono-estadistica .icono-huella,
+.estadistica-adopcion .icono-estadistica .icono-adopcion,
+.estadistica-adopcion .icono-estadistica .icono-refugio,
+.estadistica-adopcion .icono-estadistica .icono-usuario {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 43px;
+    height: 43px;
+    margin-bottom: 3px;
+    padding: 9px;
+    font-size: 1.05rem;
+}
+.estadistica-adopcion strong { color: #1D1B35; font-size: 1rem; }
+.estadistica-adopcion p { color: #696477; font-size: .68rem; line-height: 1.25; text-align: center; }
+
+/* Panel del formulario: mantiene la estructura multietapa existente */
+.panel-formulario-registro {
+    position: relative;
+    right: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: fit-content;
+    margin: 0;
+    padding: clamp(22px, 2.6vw, 38px);
+    border-radius: 20px;
+    background: #FFFFFF;
+    box-shadow: 0 8px 28px rgba(50, 30, 70, .09);
+}
+
+.encabezado-formulario { align-items: center; gap: 14px; margin-bottom: 12px; }
+.encabezado-formulario .icono-formulario { flex: 0 0 64px; width: 64px; height: 64px; margin: 0; }
+.encabezado-formulario .icono-formulario i { font-size: 1.55rem; }
+.encabezado-formulario .informacion-formulario h2 { color: #1D1B35; font-size: 1.7rem; line-height: 1.2; }
+.encabezado-formulario .informacion-formulario p { color: #777080; font-size: .9rem; line-height: 1.4; }
+
+.pasos-registro {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 14px 0 16px;
+}
+
+.pasos-registro .paso-registro,
+.pasos-registro .paso-activo {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pasos-registro .numero-paso {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    font-size: .88rem;
+}
+
+.pasos-registro .paso-registro p,
+.pasos-registro .paso-activo p,
+.pasos-registro .paso-seleccionado p {
+    color: #777080;
+    font-size: .78rem;
+    line-height: 1.25;
+}
+
+.pasos-registro .paso-seleccionado p { color: #7B42B6; font-weight: 800; }
+.pasos-registro .paso-seleccionado::after { bottom: -17px; left: 0; width: 100%; height: 3px; }
+.pasos-registro .paso-seleccionado:last-child::after { width: 100%; }
+
+.formulario-registro { position: relative; display: flex; flex-direction: column; gap: 22px; width: 100%; padding-top: 8px; }
+.paso-formulario { width: 100%; min-width: 0; }
+.fila-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-bottom: 17px; }
+.campo-formulario { min-width: 0; width: 100%; gap: 6px; }
+.campo-formulario label { color: #30283A; font-size: .84rem; font-weight: 700; }
+
+/* Iconos de registro anclados dentro del campo correspondiente */
+.icono-input { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+.icono-input i { position: absolute; z-index: 2; top: 50%; left: 14px; transform: translateY(-50%); color: #7542B8; font-size: .95rem; pointer-events: none; }
+.campo-formulario input,
+.campo-formulario select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 9px 12px 9px 40px;
+    border: 1px solid #DDD7E7;
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: #30283A;
+    font: 400 .88rem/1.4 "Nunito", sans-serif;
+}
+.campo-formulario input:focus,
+.campo-formulario select:focus { outline: none; border: 1px solid #7C3AED; box-shadow: 0 0 0 3px rgba(124,58,237,.12); }
+
+.aviso-privacidad { align-items: center; gap: 12px; margin-top: 10px; padding: 14px; border-radius: 12px; }
+.aviso-privacidad .icono-seguridad { flex: 0 0 46px; width: 46px; height: 46px; font-size: 1.25rem; }
+.aviso-privacidad .contenido-aviso { flex: 1 1 auto; width: auto; min-width: 0; }
+.aviso-privacidad .contenido-aviso h3 { margin-bottom: 4px; font-size: .9rem; }
+.aviso-privacidad .contenido-aviso p { font-size: .76rem; line-height: 1.4; }
+.aviso-privacidad .icono-candado { flex: 0 0 42px; width: 42px; height: 42px; font-size: 1.1rem; }
+
+.acciones-formulario { gap: 12px; }
+.acciones-formulario .boton-cancelar,
+.acciones-formulario .boton-siguiente { min-height: 46px; height: auto; padding: 10px 14px; border-radius: 10px; font-size: .9rem; }
+.pie-formulario { margin-top: 18px; padding-top: 15px; }
+.pie-formulario p { color: #777080; font-size: .84rem; }
+
+/* Footer abreviado: solo la línea legal solicitada */
+.footer-solo-legal { gap: 0; margin-top: auto; }
+.footer-solo-legal .footer-inferior { max-width: none; padding: 15px 20px; }
+.footer-solo-legal .footer-inferior p { margin: 0; font-size: .78rem; text-align: center; }
+
+@media (max-width: 1100px) {
+    .contenido-registro { grid-template-columns: minmax(280px, .82fr) minmax(0, 1.18fr); gap: 18px; width: calc(100% - 36px); }
+    .panel-bienvenida { min-height: 720px; padding: 24px; }
+    .panel-formulario-registro { padding: 24px; }
+    .panel-bienvenida .titulo-bienvenida { font-size: clamp(1.9rem, 3vw, 2.6rem); }
+    .pasos-registro .paso-registro p, .pasos-registro .paso-seleccionado p { font-size: .72rem; }
+}
+
+@media (max-width: 850px) {
+    .contenido-registro { grid-template-columns: minmax(0, 1fr); width: min(760px, calc(100% - 36px)); }
+    .panel-bienvenida { min-height: 650px; }
+    .panel-bienvenida .ilustracion-mascotas { flex-basis: 250px; max-height: 330px; }
+    .panel-bienvenida .ilustracion-mascotas img { max-width: 480px; }
+    .panel-formulario-registro { width: 100%; }
+}
+
+@media (max-width: 650px) {
+    header.menu { flex-wrap: wrap; justify-content: center; gap: 12px; padding: 12px 16px; }
+    .accion-navegacion { width: 100%; justify-content: center; flex-wrap: wrap; gap: 9px; }
+    .accion-navegacion .boton-secundario, .accion-navegacion .boton-secundario-reg { min-width: 120px; min-height: 40px; font-size: .84rem; }
+    .contenido-registro { width: calc(100% - 24px); margin: 14px auto 22px; gap: 14px; }
+    .panel-bienvenida { min-height: 600px; padding: 22px; }
+    .panel-bienvenida .titulo-bienvenida { font-size: clamp(1.85rem, 7vw, 2.5rem); }
+    .panel-bienvenida .ilustracion-mascotas { flex-basis: 220px; min-height: 200px; }
+    .panel-bienvenida .tarjeta-estadisticas { padding: 14px; }
+    .tarjeta-estadisticas .estadisticas-comunidad { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+    .panel-formulario-registro { padding: 20px 17px; }
+    .fila-campos { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+    .pasos-registro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .pasos-registro .paso-registro, .pasos-registro .paso-activo { flex-direction: column; justify-content: center; gap: 5px; text-align: center; }
+    .pasos-registro .paso-registro p, .pasos-registro .paso-seleccionado p { font-size: .68rem; }
+    .pasos-registro .paso-seleccionado::after { bottom: -17px; }
+    .aviso-privacidad .icono-candado { display: none; }
+}
+
+@media (max-width: 450px) {
+    .panel-bienvenida { min-height: 570px; padding: 18px; }
+    .panel-bienvenida .etiqueta-comunidad { font-size: .74rem; }
+    .panel-bienvenida .titulo-bienvenida { font-size: 1.8rem; }
+    .panel-bienvenida .descripcion-bienvenida { font-size: .86rem; }
+    .panel-bienvenida .ilustracion-mascotas { flex-basis: 190px; min-height: 175px; }
+    .panel-bienvenida .tarjeta-estadisticas { padding: 12px; }
+    .tarjeta-estadisticas h3 { font-size: .88rem; }
+    .estadistica-adopcion p { font-size: .64rem; }
+    .panel-formulario-registro { padding: 18px 14px; }
+    .encabezado-formulario .icono-formulario { flex-basis: 50px; width: 50px; height: 50px; }
+    .encabezado-formulario .icono-formulario i { font-size: 1.25rem; }
+    .encabezado-formulario .informacion-formulario h2 { font-size: 1.4rem; }
+    .encabezado-formulario .informacion-formulario p { font-size: .78rem; }
+    .acciones-formulario { flex-direction: column; }
+    .acciones-formulario .boton-cancelar, .acciones-formulario .boton-siguiente { width: 100%; }
+    .aviso-privacidad { align-items: flex-start; padding: 11px; }
+    .aviso-privacidad .icono-seguridad { flex-basis: 38px; width: 38px; height: 38px; font-size: 1rem; }
+}
+
+
+/* Marca superior con las mismas proporciones de Configuración */
+body > header.menu .contenedor-logo {
+    height: auto;
+    margin-left: 0;
+    flex-shrink: 0;
+}
+body > header.menu .contenedor-logo .texto-logo {
+    margin-left: 0;
+}
+body > header.menu .contenedor-logo .texto-logo h1 {
+    font-family: "Rancho", cursive;
+    font-size: 2.35rem;
+    line-height: 1;
+    padding: 0;
+}
+body > header.menu .contenedor-logo .texto-logo .slogan-banner {
+    margin-top: 3px;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    color: #777080;
+}
+body > header.menu .contenedor-logo .texto-logo .slogan-banner i {
+    font-size: 0.75rem;
+    color: #CEA0FF;
+}
+@media (max-width: 650px) {
+    body > header.menu {
+        min-height: 0;
+        height: auto;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    body > header.menu > .contenedor-logo {
+        flex: 0 0 100%;
+        justify-content: center;
+        margin: 0;
+    }
+    body > header.menu > .accion-navegacion {
+        flex: 0 0 100%;
+        width: 100%;
+        justify-content: center;
+        margin: 0;
+    }
+}
+@media (max-width: 450px) {
+    body > header.menu .contenedor-logo .texto-logo h1 { font-size: 2rem; }
+    body > header.menu .contenedor-logo .texto-logo .slogan-banner { font-size: 0.7rem; }
+}

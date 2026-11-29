@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Rancho&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Rancho&display=swap');
 
 
 /* :root {
@@ -18,7 +18,7 @@
   box-sizing: border-box; 
   margin: 0;
   padding: 0;
-  font-family: "Rancho", cursiva;
+  font-family: "Nunito", sans-serif;
 }
 body {
     background: #F9F6FC;
@@ -744,4 +744,804 @@ CONTENIDO DE LA PAGINA
 .footer-inferior p{
     color: #E5DFFF;
     font-size: 2rem;
+}
+/*
+ * Renderiza los estados vacíos de la consulta real sin sustituir fotos inexistentes.
+ * El atributo hidden del filtrado siempre retira tarjetas fuera de la búsqueda.
+ * El botón persistente muestra el corazón y el conteo que PHP obtuvo desde MySQL.
+ * El mensaje vacío conserva el tono visual del carrusel de adopción de la portada.
+ * Estas reglas cubren únicamente las tarjetas generadas por datos del catálogo.
+ * La foto alternativa usa un icono local existente y no un registro simulado.
+ * El layout y los colores originales de MonPet se mantienen.
+ */
+[hidden] {
+    display: none !important;
+}
+
+.foto-mascota-vacia {
+    width: 100%;
+    min-height: 210px;
+    display: grid;
+    place-items: center;
+    color: #7542b8;
+    background: #f2eafb;
+    font-size: 2rem;
+}
+
+.favorito [data-conteo-favorito] {
+    margin-left: 4px;
+    font-size: 0.75rem;
+}
+
+.sin-mascotas-disponibles {
+    grid-column: 1 / -1;
+    padding: 18px;
+    color: #574a64;
+    text-align: center;
+}
+
+
+/* =========================================================
+   AJUSTES RESPONSIVOS MONPET - PORTADA
+   La referencia de encabezado y footer se toma de Configuración.
+   Se mantienen los elementos y selectores usados por JavaScript.
+   ========================================================= */
+html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+    height: auto;
+    overflow-x: hidden;
+}
+
+/* Botones de visitante: quedan agrupados a la derecha como el perfil */
+.accion-navegacion {
+    display: flex;
+    flex: 0 0 auto;
+    width: auto;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin: 0 clamp(18px, 3vw, 48px) 0 12px;
+}
+
+.accion-navegacion .boton-secundario,
+.accion-navegacion .boton-secundario-reg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 126px;
+    min-height: 42px;
+    height: auto;
+    padding: 9px 16px;
+    border: 1px solid #CEA0FF;
+    border-radius: 12px;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    white-space: nowrap;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.accion-navegacion .boton-secundario {
+    background: #FFFFFF;
+    color: #30283A;
+}
+
+.accion-navegacion .boton-secundario-reg {
+    background: #7542B8;
+    border-color: #7542B8;
+    color: #FFFFFF;
+}
+
+.accion-navegacion .boton-secundario:hover,
+.accion-navegacion .boton-secundario-reg:hover {
+    background: #62339B;
+    border-color: #62339B;
+    color: #FFFFFF;
+}
+
+/* Portada: ancho fluido con el mismo límite visual que Configuración */
+.portada-principal {
+    width: 100%;
+    min-height: clamp(470px, 43vw, 620px);
+    margin: 0;
+    padding: 22px 24px 12px;
+    background-position: center top;
+    background-size: cover;
+}
+
+.contenido-portada {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
+    align-items: center;
+    gap: clamp(24px, 3vw, 52px);
+    width: min(1400px, 100%);
+    max-width: 1400px;
+    height: auto;
+    min-height: clamp(430px, 40vw, 570px);
+    margin: 0 auto;
+}
+
+.contenido-portada .informacion-portada {
+    width: 100%;
+    min-width: 0;
+    gap: 17px;
+}
+
+.contenido-portada .informacion-portada h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 4.2vw, 4.35rem);
+    line-height: 1.04;
+    overflow-wrap: break-word;
+}
+
+.contenido-portada .informacion-portada .slogan-texto {
+    margin: 0;
+    max-width: 650px;
+    font-size: clamp(1rem, 1.35vw, 1.2rem);
+    line-height: 1.55;
+}
+
+.contenido-portada .informacion-portada .slogan-texto br {
+    display: none;
+}
+
+.contenido-portada .acciones-portada {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 12px;
+}
+
+.acciones-portada .boton-adopcion,
+.acciones-portada .boton-reporte {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: auto;
+    min-height: 46px;
+    margin: 0;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-size: clamp(0.88rem, 1vw, 1rem);
+    line-height: 1.25;
+}
+
+.acciones-portada .boton-adopcion i,
+.acciones-portada .boton-reporte i {
+    margin: 0;
+}
+
+.personas-apoyo {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 0;
+}
+
+.personas-apoyo p {
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.imagen-portada {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    min-height: 330px;
+    overflow: visible;
+}
+
+.imagen-portada img {
+    display: block;
+    position: static;
+    width: 100%;
+    max-width: 650px;
+    max-height: 550px;
+    height: auto;
+    left: auto;
+    bottom: auto;
+    object-fit: contain;
+}
+
+/* Buscador compacto: cada control ocupa el ancho disponible */
+.buscador-general {
+    width: min(1400px, calc(100% - 48px));
+    height: auto;
+    min-height: 0;
+    margin: -18px auto 0;
+    padding: 0;
+    position: relative;
+    z-index: 3;
+}
+
+.buscador-general form {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.55fr) repeat(3, minmax(130px, 1fr)) auto;
+    align-items: center;
+    justify-content: stretch;
+    gap: 12px;
+    width: 100%;
+    height: auto;
+    padding: 16px;
+    border-radius: 16px;
+}
+
+.buscador-general .caja-busqueda {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.buscador-general .caja-busqueda input,
+.buscador-general form input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    padding: 9px 12px 9px 40px;
+    border: 1px solid #D8D3DF;
+    border-radius: 10px;
+    font-size: 0.9rem;
+}
+
+.buscador-general .caja-busqueda .icono {
+    left: 13px;
+    font-size: 1rem;
+}
+
+.buscador-general select {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    padding: 8px 10px;
+    border: 1px solid #D8D3DF;
+    border-radius: 10px;
+    font-size: 0.88rem;
+}
+
+.buscador-general button {
+    width: auto;
+    min-width: 100px;
+    height: 46px;
+    padding: 8px 15px;
+    border-radius: 10px;
+    font-size: 0.92rem;
+    white-space: nowrap;
+}
+
+.buscador-general button i {
+    font-size: 0.9rem;
+}
+
+/* Estadísticas: cuatro columnas proporcionadas, sin margen fijo lateral */
+.panel-estadisticas {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 12px;
+    width: min(1300px, calc(100% - 72px));
+    height: auto;
+    margin: 0 auto;
+    padding: 17px 20px;
+    border-bottom-left-radius: 15px;
+    border-bottom-right-radius: 15px;
+}
+
+.panel-estadisticas .dato-estadistico {
+    display: flex;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    gap: 12px;
+    padding: 8px 12px;
+}
+
+.dato-estadistico .icono-estadistica {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    margin: 0;
+}
+
+.dato-estadistico .icono-estadistica .icono1,
+.dato-estadistico .icono-estadistica .icono2,
+.dato-estadistico .icono-estadistica .icono3,
+.dato-estadistico .icono-estadistica .icono4 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 10px;
+    font-size: 1.2rem;
+}
+
+.dato-estadistico .dato-informacion h3 {
+    font-size: 1.3rem;
+    line-height: 1.15;
+}
+
+.dato-estadistico .dato-informacion p {
+    font-size: 0.82rem;
+    line-height: 1.3;
+}
+
+/* Carrusel: conserva clases y controles consumidos por el JavaScript */
+.seccion-adopciones {
+    display: flex;
+    width: min(1400px, calc(100% - 48px));
+    height: auto;
+    margin: 48px auto 60px;
+    align-items: stretch;
+}
+
+.seccion-adopciones .encabezado-adopciones {
+    width: 100%;
+    align-items: center;
+    gap: 16px;
+}
+
+.seccion-adopciones .encabezado-adopciones h2 {
+    font-size: clamp(1.45rem, 2.3vw, 2rem);
+    padding: 8px 0;
+}
+
+.seccion-adopciones .encabezado-adopciones h2 i {
+    width: 42px;
+    height: 42px;
+    padding-top: 10px;
+    margin-right: 10px;
+    font-size: 1.2rem;
+}
+
+.seccion-adopciones .encabezado-adopciones a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    font-size: 0.95rem;
+    white-space: nowrap;
+}
+
+.seccion-adopciones .encabezado-adopciones a i {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.galeria-mascotas {
+    justify-content: flex-start;
+    align-items: stretch;
+    width: 100%;
+    gap: 18px;
+    padding: 16px 8px 22px;
+    overflow-x: auto;
+    overflow-y: visible;
+    scroll-snap-type: x proximity;
+}
+
+.ficha-mascota {
+    flex: 0 0 clamp(245px, 25vw, 310px);
+    width: auto;
+    height: 285px;
+    scroll-snap-align: start;
+}
+
+.ficha-mascota .foto-mascota {
+    flex: 0 0 58%;
+    height: 58%;
+}
+
+.ficha-mascota .foto-mascota img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ficha-mascota .favorito {
+    width: 38px;
+    height: 38px;
+    font-size: 1rem;
+}
+
+.ficha-mascota .datos-mascota {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+    height: auto;
+    padding: 0 14px 12px;
+}
+
+.datos-mascota .categoria-mascota {
+    position: static;
+    width: fit-content;
+    height: auto;
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 0.68rem;
+    line-height: 1.3;
+}
+
+.datos-mascota h3 {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    font-size: 1.05rem;
+    text-align: left;
+}
+
+.datos-mascota p {
+    position: static;
+    width: auto;
+    font-size: 0.76rem;
+    line-height: 1.3;
+}
+
+.datos-mascota .detalle-mascota {
+    position: static;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 0.7rem;
+    gap: 8px;
+}
+
+.datos-mascota .detalle-mascota i,
+.datos-mascota p i {
+    margin-right: 5px;
+}
+
+.boton-anterior button,
+.boton-siguiente button {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    margin: 0 6px;
+    font-size: 1.1rem;
+}
+
+/* Breakpoints equivalentes al esquema responsive de Configuración */
+@media (max-width: 1100px) {
+    .contenido-portada {
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr);
+        gap: 22px;
+    }
+
+    .buscador-general form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .panel-estadisticas {
+        width: min(100% - 48px, 1000px);
+    }
+}
+
+@media (max-width: 850px) {
+    .portada-principal {
+        min-height: 0;
+        padding: 30px 22px 18px;
+    }
+
+    .contenido-portada {
+        grid-template-columns: minmax(0, 1fr) minmax(220px, 0.75fr);
+        min-height: 420px;
+    }
+
+    .imagen-portada {
+        min-height: 280px;
+    }
+
+    .imagen-portada img {
+        max-height: 380px;
+    }
+
+    .panel-estadisticas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .accion-navegacion {
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 0;
+        padding: 0 14px 8px;
+    }
+
+    .accion-navegacion .boton-secundario,
+    .accion-navegacion .boton-secundario-reg {
+        min-width: 118px;
+        min-height: 40px;
+        font-size: 0.86rem;
+    }
+
+    .portada-principal {
+        padding: 25px 16px 18px;
+    }
+
+    .contenido-portada {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        min-height: 0;
+    }
+
+    .contenido-portada .informacion-portada {
+        gap: 14px;
+    }
+
+    .contenido-portada .informacion-portada h1 {
+        font-size: clamp(2.15rem, 8vw, 3.2rem);
+    }
+
+    .contenido-portada .informacion-portada .slogan-texto {
+        font-size: 0.96rem;
+    }
+
+    .imagen-portada {
+        min-height: 220px;
+        max-height: 300px;
+        justify-content: center;
+    }
+
+    .imagen-portada img {
+        width: min(100%, 420px);
+        max-height: 300px;
+    }
+
+    .buscador-general {
+        width: calc(100% - 28px);
+        margin: 0 auto;
+    }
+
+    .buscador-general form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+        padding: 13px;
+    }
+
+    .buscador-general button {
+        width: 100%;
+    }
+
+    .panel-estadisticas {
+        width: calc(100% - 28px);
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .panel-estadisticas .dato-estadistico {
+        gap: 8px;
+        padding: 7px 4px;
+        border-right: 0;
+    }
+
+    .dato-estadistico .dato-informacion h3 {
+        font-size: 1.05rem;
+    }
+
+    .dato-estadistico .dato-informacion p {
+        font-size: 0.72rem;
+    }
+
+    .dato-estadistico .icono-estadistica,
+    .dato-estadistico .icono-estadistica .icono1,
+    .dato-estadistico .icono-estadistica .icono2,
+    .dato-estadistico .icono-estadistica .icono3,
+    .dato-estadistico .icono-estadistica .icono4 {
+        flex-basis: 38px;
+        width: 38px;
+        height: 38px;
+        font-size: 0.95rem;
+    }
+
+    .seccion-adopciones {
+        width: calc(100% - 28px);
+        margin: 32px auto 42px;
+    }
+
+    .seccion-adopciones .encabezado-adopciones h2 {
+        font-size: 1.25rem;
+    }
+
+    .galeria-mascotas {
+        gap: 12px;
+        padding-inline: 2px;
+    }
+
+    .ficha-mascota {
+        flex-basis: min(78vw, 290px);
+    }
+}
+
+@media (max-width: 450px) {
+    .contenido-portada .informacion-portada h1 {
+        font-size: 2.05rem;
+    }
+
+    .contenido-portada .acciones-portada {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .acciones-portada .boton-adopcion,
+    .acciones-portada .boton-reporte {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .panel-estadisticas {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .panel-estadisticas .dato-estadistico {
+        justify-content: flex-start;
+        padding-inline: 12px;
+    }
+
+    .seccion-adopciones .encabezado-adopciones {
+        align-items: flex-start;
+    }
+
+    .seccion-adopciones .encabezado-adopciones h2 {
+        font-size: 1.1rem;
+    }
+}
+
+/* =========================================================
+   AJUSTE FINAL DEL ENCABEZADO DE PORTADA
+   Igual a Configuración: se neutralizan medidas antiguas
+   que seguían afectando logo, eslogan y alto del header.
+   ========================================================= */
+body > header {
+    width: 100%;
+    min-height: 82px;
+    height: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 12px clamp(18px, 3vw, 48px);
+    border-radius: 0 0 20px 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+}
+
+body > header > .contenedor-logo {
+    height: auto;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+body > header .contenedor-logo .texto-logo {
+    margin-left: 0;
+}
+
+body > header .contenedor-logo .texto-logo h1 {
+    padding: 0;
+    font-family: "Rancho", cursive;
+    font-size: 2.35rem;
+    line-height: 1;
+}
+
+body > header .contenedor-logo .texto-logo .slogan-banner {
+    margin-top: 3px;
+    color: #777080;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.78rem;
+    line-height: 1.2;
+}
+
+body > header .contenedor-logo .texto-logo .slogan-banner i {
+    color: #CEA0FF;
+    font-size: 0.75rem;
+}
+
+body > header > .accion-navegacion {
+    flex: 0 0 auto;
+    width: auto;
+    justify-content: flex-end;
+    margin: 0;
+}
+
+/* En escritorios medianos se compacta solo la separación del menú,
+   manteniendo el tamaño de letra definido por el componente compartido. */
+@media (min-width: 1101px) and (max-width: 1450px) {
+    body > header > .links-navegacion ul {
+        column-gap: 14px;
+    }
+}
+
+@media (max-width: 1100px) {
+    body > header {
+        justify-content: center;
+        flex-wrap: wrap;
+        height: auto;
+    }
+
+    body > header > .contenedor-logo {
+        margin: 0;
+    }
+
+    body > header > .links-navegacion {
+        width: auto;
+    }
+
+    body > header > .accion-navegacion {
+        margin: 0;
+    }
+}
+
+@media (max-width: 650px) {
+    body > header {
+        min-height: 0;
+        height: auto;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px 16px;
+        padding: 12px 16px;
+    }
+
+    body > header > .contenedor-logo {
+        flex: 0 0 100%;
+        justify-content: center;
+        margin: 0;
+    }
+
+    body > header > .links-navegacion {
+        flex: 0 0 100%;
+        width: 100%;
+        margin: 0;
+    }
+
+    body > header > .links-navegacion ul {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px 13px;
+    }
+
+    body > header > .accion-navegacion,
+    body > header > .acciones-usuario {
+        flex: 0 0 100%;
+        width: 100%;
+        justify-content: center;
+        align-items: center;
+        margin: 0;
+        padding: 0 0 4px;
+        position: static;
+    }
+
+    body > header > .accion-navegacion .boton-secundario,
+    body > header > .accion-navegacion .boton-secundario-reg {
+        min-width: 126px;
+        min-height: 40px;
+        font-size: 0.86rem;
+    }
+}
+
+@media (max-width: 450px) {
+    body > header .contenedor-logo .texto-logo h1 {
+        font-size: 2rem;
+    }
+
+    body > header .contenedor-logo .texto-logo .slogan-banner {
+        font-size: 0.7rem;
+    }
 }

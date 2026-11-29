@@ -1,0 +1,270 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Rancho&display=swap');
+
+/*
+ * Replica solo las reglas compartidas del encabezado y footer de configuración.php.
+ * Se carga después del CSS propio para igualar navegación, perfil y pie de página.
+ * Mantiene la fuente Nunito en el contenido y Rancho únicamente en la marca MonPet.
+ * Sus media queries reorganizan navegación y columnas cuando baja el ancho disponible.
+ * No contiene reglas para el panel lateral ni para el contenido exclusivo de configuración.
+ * Los colores y proporciones toman los valores definidos en la interfaz de referencia.
+ * Crear_reporte conserva su CSS de encabezado y no necesita enlazar este archivo.
+ */
+:root {
+    --morado: #7542B8;
+    --morado-oscuro: #4C2478;
+    --morado-hover: #62339B;
+    --lila: #F2EAFB;
+    --lila-suave: #FAF7FE;
+    --fondo: #FAF8FC;
+    --blanco: #FFFFFF;
+    --texto: #30283A;
+    --texto-secundario: #777080;
+    --borde: #E8E1EE;
+    --sombra: 0 8px 28px rgba(50, 30, 70, 0.08);
+    --radio: 16px;
+}
+
+header {
+    width: 100%;
+    min-height: 82px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 12px clamp(18px, 3vw, 48px);
+    background: var(--blanco);
+    border-radius: 0 0 20px 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+}
+
+.texto-titulo-1,
+.texto-titulo-2 {
+    font-family: "Rancho", cursive;
+}
+.contenedor-logo {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.contenedor-logo>a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--texto);
+    text-decoration: none;
+}
+
+.contenedor-logo .icono-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    background: var(--morado);
+    color: var(--blanco);
+    font-size: 1.8rem;
+}
+
+.contenedor-logo .icono-logo i {
+    padding: 0;
+}
+
+.contenedor-logo .texto-logo h1 {
+    padding: 0;
+    font-family: "Rancho", cursive;
+    font-size: 2.35rem;
+    line-height: 1;
+}
+
+.contenedor-logo .texto-titulo-1 {
+    color: var(--texto);
+}
+
+.contenedor-logo .texto-titulo-2 {
+    color: var(--morado);
+}
+
+.contenedor-logo .texto-logo .slogan-banner {
+    margin-top: 3px;
+    color: var(--texto-secundario);
+    font-size: 0.78rem;
+    line-height: 1.2;
+}
+
+.contenedor-logo .texto-logo .slogan-banner i {
+    color: #CEA0FF;
+    font-size: 0.75rem;
+}
+
+.links-navegacion ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px 22px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.links-navegacion li {
+    border-bottom: 2px solid transparent;
+    transition: border-color 0.2s ease;
+}
+
+.links-navegacion li:hover {
+    border-bottom-color: var(--morado);
+}
+
+.links-navegacion a,
+.links-navegacion .enlace-pendiente {
+    display: inline-block;
+    color: #403A47;
+    font-family: "Nunito", sans-serif;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.links-navegacion a:hover {
+    color: var(--morado);
+}
+
+.acciones-usuario {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 12px;
+}
+
+.perfil-usuario {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 9px;
+    color: var(--texto);
+    text-decoration: none;
+}
+
+.foto-usuario {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.foto-iniciales {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #F0E8F8;
+    color: var(--morado);
+    font-size: 0.95rem;
+    font-weight: 800;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.12);
+}
+
+.perfil-usuario .info-usuario {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.perfil-usuario strong {
+    max-width: 180px;
+    overflow: hidden;
+    color: var(--texto);
+    font-size: 0.86rem;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.perfil-usuario small {
+    color: var(--texto-secundario);
+    font-size: 0.74rem;
+}
+
+.accion-navegacion .perfil-usuario {
+    gap: 9px;
+}
+
+@media (max-width: 1100px) {
+    header {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .links-navegacion ul {
+        gap: 9px 16px;
+    }
+
+    .accion-navegacion {
+        width: auto;
+        margin-right: 0;
+    }
+}
+
+@media (max-width: 650px) {
+    header {
+        gap: 13px 20px;
+        padding: 13px 16px;
+    }
+
+    .links-navegacion {
+        width: 100%;
+    }
+
+    .links-navegacion ul {
+        gap: 8px 13px;
+    }
+
+    .links-navegacion a,
+    .links-navegacion .enlace-pendiente {
+        font-size: 0.82rem;
+    }
+
+    .acciones-usuario {
+        margin: 0;
+    }
+
+    .accion-navegacion {
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .accion-navegacion .boton-secundario,
+    .accion-navegacion .boton-secundario-reg {
+        width: auto;
+        min-width: 126px;
+        padding: 8px 14px;
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 450px) {
+    .contenedor-logo .icono-logo {
+        width: 45px;
+        height: 45px;
+        font-size: 1.55rem;
+    }
+
+    .contenedor-logo .texto-logo h1 {
+        font-size: 2rem;
+    }
+
+    .contenedor-logo .texto-logo .slogan-banner {
+        font-size: 0.7rem;
+    }
+
+    .perfil-usuario .info-usuario {
+        display: none;
+    }
+}

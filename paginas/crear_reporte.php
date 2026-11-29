@@ -29,23 +29,159 @@ function longitud_texto_reporte(string $texto): int
     return function_exists('mb_strlen') ? mb_strlen($texto, 'UTF-8') : strlen($texto);
 }
 
+/*
+ * Cloudinary firma cada solicitud del lado del servidor para que la API Secret
+ * nunca llegue al navegador. Los parámetros se ordenan antes de calcular SHA-1,
+ * siguiendo el formato de firma de la API de carga autenticada de Cloudinary.
+ */
+function firma_cloudinary_reporte(array $parametros, string $apiSecret): string
+{
+    ksort($parametros);
+    $partes = [];
+    foreach ($parametros as $nombre => $valor) {
+        if ($valor !== '' && $valor !== null) {
+            $partes[] = $nombre . '=' . $valor;
+        }
+    }
+    return sha1(implode('&', $partes) . $apiSecret);
+}
+
+/*
+ * Envía un archivo temporal validado a Cloudinary mediante cURL seguro.
+ * La respuesta solo se acepta si trae URL HTTPS y public_id, pues ambos valores
+ * son necesarios para mostrar la foto y poder borrarla si falla MySQL.
+ */
+function subir_foto_cloudinary_reporte(
+    string $archivoTemporal,
+    string $mime,
+    string $cloudName,
+    string $apiKey,
+    string $apiSecret
+): array {
+    $timestamp = time();
+    $parametros = ['folder' => 'monpet/reportes', 'timestamp' => $timestamp];
+    $firma = firma_cloudinary_reporte($parametros, $apiSecret);
+    $nombreArchivo = bin2hex(random_bytes(12)) . '.' . ($mime === 'image/png' ? 'png' : 'jpg');
+    $urlApi = 'https://api.cloudinary.com/v1_1/' . rawurlencode($cloudName) . '/image/upload';
+    $curl = curl_init($urlApi);
+
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 45,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_POSTFIELDS => [
+            'file' => new CURLFile($archivoTemporal, $mime, $nombreArchivo),
+            'api_key' => $apiKey,
+            'timestamp' => $timestamp,
+            'folder' => 'monpet/reportes',
+            'signature' => $firma,
+        ],
+    ]);
+
+    $respuesta = curl_exec($curl);
+    $codigoHttp = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    $errorCurl = curl_error($curl);
+    curl_close($curl);
+
+    if ($respuesta === false || $codigoHttp < 200 || $codigoHttp >= 300) {
+        error_log('Fallo de carga de foto a Cloudinary. HTTP ' . $codigoHttp . ' ' . $errorCurl);
+        throw new RuntimeException('No se pudo subir una de las imágenes al almacenamiento externo.');
+    }
+
+    $datos = json_decode($respuesta, true);
+    $urlSegura = is_array($datos) ? (string)($datos['secure_url'] ?? '') : '';
+    $publicId = is_array($datos) ? (string)($datos['public_id'] ?? '') : '';
+    if ($urlSegura === '' || !str_starts_with($urlSegura, 'https://') || $publicId === '') {
+        throw new RuntimeException('Cloudinary devolvió una referencia de imagen incompleta.');
+    }
+
+    return ['url' => $urlSegura, 'public_id' => $publicId, 'mime' => $mime];
+}
+
+/*
+ * Intenta eliminar una foto ya subida cuando el registro asociado falla.
+ * Si el proveedor no responde, se registra el public_id para que el incidente
+ * pueda rastrearse sin escribir credenciales ni datos de contacto en el log.
+ */
+function eliminar_foto_cloudinary_reporte(
+    string $publicId,
+    string $cloudName,
+    string $apiKey,
+    string $apiSecret
+): bool {
+    $timestamp = time();
+    $parametros = ['public_id' => $publicId, 'timestamp' => $timestamp];
+    $urlApi = 'https://api.cloudinary.com/v1_1/' . rawurlencode($cloudName) . '/image/destroy';
+    $curl = curl_init($urlApi);
+    curl_setopt_array($curl, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_POSTFIELDS => [
+            'public_id' => $publicId,
+            'api_key' => $apiKey,
+            'timestamp' => $timestamp,
+            'signature' => firma_cloudinary_reporte($parametros, $apiSecret),
+        ],
+    ]);
+    $respuesta = curl_exec($curl);
+    $codigoHttp = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    curl_close($curl);
+
+    $datos = is_string($respuesta) ? json_decode($respuesta, true) : null;
+    $eliminada = $codigoHttp >= 200 && $codigoHttp < 300
+        && is_array($datos)
+        && in_array(($datos['result'] ?? ''), ['ok', 'not found'], true);
+    if (!$eliminada) {
+        error_log('No se pudo limpiar una foto huérfana de Cloudinary: ' . $publicId);
+    }
+    return $eliminada;
+}
+
 $documentoUsuario = isset($_SESSION['documento_usuario'])
     ? trim((string)$_SESSION['documento_usuario'])
     : '';
 $usuarioAutenticado = false;
 $nombreUsuario = 'Usuario';
+$inicialUsuario = 'U';
+$correoUsuario = '';
+$telefonoUsuario = '';
 
 if ($documentoUsuario !== '') {
     try {
+        /*
+         * La cabecera compartida usa la misma identidad que configuracion.php:
+         * el documento de la sesión busca una cuenta en la tabla usuario.
+         * Se conservan los nombres y apellidos de la persona autenticada.
+         * El avatar muestra la primera letra del nombre, no una foto inventada.
+         * La inicial se calcula en UTF-8 para conservar letras acentuadas.
+         * El valor de sesión solo identifica la cuenta; la consulta confirma
+         * que el usuario todavía exista antes de habilitar el envío del reporte.
+         */
         $consultaUsuario = $conexion->prepare(
-            'SELECT nombres, apellidos FROM usuario WHERE documento_usuario = ? LIMIT 1'
+            'SELECT nombres, apellidos, correo, telefono
+             FROM usuario WHERE documento_usuario = ? LIMIT 1'
         );
         $consultaUsuario->bind_param('s', $documentoUsuario);
         $consultaUsuario->execute();
-        $consultaUsuario->bind_result($nombresUsuario, $apellidosUsuario);
+        $consultaUsuario->bind_result($nombresUsuario, $apellidosUsuario, $correoUsuario, $telefonoUsuario);
         if ($consultaUsuario->fetch()) {
             $usuarioAutenticado = true;
             $nombreUsuario = trim($nombresUsuario . ' ' . $apellidosUsuario);
+            if ($nombreUsuario === '') {
+                $nombreUsuario = 'Usuario';
+            }
+
+            $primeraLetra = function_exists('mb_substr')
+                ? mb_substr($nombreUsuario, 0, 1, 'UTF-8')
+                : substr($nombreUsuario, 0, 1);
+            $inicialUsuario = function_exists('mb_strtoupper')
+                ? mb_strtoupper($primeraLetra, 'UTF-8')
+                : strtoupper($primeraLetra);
         }
         $consultaUsuario->close();
     } catch (Throwable $error) {
@@ -57,6 +193,10 @@ if (empty($_SESSION['csrf_token_reporte'])) {
     $_SESSION['csrf_token_reporte'] = bin2hex(random_bytes(32));
 }
 $tokenCsrf = $_SESSION['csrf_token_reporte'];
+if (empty($_SESSION['csrf_analisis_mascota'])) {
+    $_SESSION['csrf_analisis_mascota'] = bin2hex(random_bytes(32));
+}
+$tokenAnalisisMascota = (string) $_SESSION['csrf_analisis_mascota'];
 $erroresReporte = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -77,7 +217,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $colorReporte = trim((string)($_POST['color_reporte'] ?? ''));
     $fechaReporte = trim((string)($_POST['fecha_reporte'] ?? ''));
     $estadoAnimal = trim((string)($_POST['estado_animal'] ?? ''));
-    $ubicacionReporte = trim((string)($_POST['direccion_reporte'] ?? ''));
+    $direccionPrivadaReporte = trim((string)($_POST['direccion_reporte'] ?? ''));
+    $departamentoReporte = trim((string)($_POST['departamento_reporte'] ?? ''));
+    $municipioReporte = trim((string)($_POST['municipio_reporte'] ?? ''));
+    $barrioReporte = trim((string)($_POST['barrio_reporte'] ?? ''));
+    $nombreContacto = trim((string)($_POST['nombre_contacto'] ?? ''));
+    $telefonoContacto = trim((string)($_POST['telefono_contacto'] ?? ''));
+    $correoContacto = trim((string)($_POST['correo_contacto'] ?? ''));
+    $medioContacto = trim((string)($_POST['medio_contacto'] ?? ''));
+    $publicarContacto = isset($_POST['publicar_contacto']) && $_POST['publicar_contacto'] === '1' ? 1 : 0;
+
+    /*
+     * El texto de ubicacion guardara solo una referencia general del lugar.
+     * La direccion exacta y las coordenadas se guardan en columnas privadas.
+     * Las vistas de comunidad pueden seguir mostrando ubicacion sin revelar
+     * domicilio o punto GPS de la persona que crea el reporte.
+     */
+    $ubicacionReporte = implode(', ', array_filter(
+        [$departamentoReporte, $municipioReporte, $barrioReporte],
+        static fn($parte) => $parte !== ''
+    ));
 
     if (!in_array($tipoReporte, ['perdida', 'encontrada'], true)) {
         $erroresReporte[] = 'Selecciona si la mascota está perdida o fue encontrada.';
@@ -105,10 +264,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erroresReporte[] = 'Selecciona un estado del animal válido.';
     }
     if ($ubicacionReporte === '' || longitud_texto_reporte($ubicacionReporte) > 255) {
-        $erroresReporte[] = 'La dirección o referencia es obligatoria y no debe superar los 255 caracteres.';
+        $erroresReporte[] = 'La ubicación general no debe superar los 255 caracteres.';
     }
 
-    // Validar todas las imágenes antes de moverlas al directorio definitivo.
+    // Se validan todas las imágenes antes de enviarlas al almacenamiento externo.
+    /*
+     * Cada dato se vuelve a validar en PHP aunque el navegador tenga required,
+     * pattern o maxlength. El texto público se limita a región/barrio; la
+     * dirección y las coordenadas exactas quedan en campos privados.
+     */
+    if ($departamentoReporte === '' || longitud_texto_reporte($departamentoReporte) > 80) {
+        $erroresReporte[] = 'El departamento es obligatorio y no debe superar los 80 caracteres.';
+    }
+    if ($municipioReporte === '' || longitud_texto_reporte($municipioReporte) > 100) {
+        $erroresReporte[] = 'El municipio es obligatorio y no debe superar los 100 caracteres.';
+    }
+    if (longitud_texto_reporte($barrioReporte) > 100) {
+        $erroresReporte[] = 'El barrio no debe superar los 100 caracteres.';
+    }
+    if ($direccionPrivadaReporte === '' || longitud_texto_reporte($direccionPrivadaReporte) > 255) {
+        $erroresReporte[] = 'La dirección o referencia es obligatoria y no debe superar los 255 caracteres.';
+    }
+    if ($nombreContacto === '' || longitud_texto_reporte($nombreContacto) > 100) {
+        $erroresReporte[] = 'El nombre de contacto es obligatorio y no debe superar los 100 caracteres.';
+    }
+    if (!preg_match('/^[0-9+() .-]{7,20}$/', $telefonoContacto)) {
+        $erroresReporte[] = 'Escribe un número de teléfono válido de entre 7 y 20 caracteres.';
+    }
+    if (strlen($correoContacto) > 100 || !filter_var($correoContacto, FILTER_VALIDATE_EMAIL)) {
+        $erroresReporte[] = 'Escribe un correo electrónico válido de hasta 100 caracteres.';
+    }
+    if (!in_array($medioContacto, ['whatsapp', 'llamada', 'correo'], true)) {
+        $erroresReporte[] = 'Selecciona un medio de contacto válido.';
+    }
+
+    /*
+     * Solo se conservan coordenadas cuando el usuario marca la casilla de
+     * compartir el punto exacto. Si está desmarcada, los valores ocultos no se
+     * guardan aunque alguien intente agregarlos manualmente a la petición.
+     */
+    $latitudEntrada = trim((string)($_POST['latitud_reporte'] ?? ''));
+    $longitudEntrada = trim((string)($_POST['longitud_reporte'] ?? ''));
+    $guardarCoordenadas = isset($_POST['guardar_coordenadas']) && $_POST['guardar_coordenadas'] === '1';
+    $latitudReporte = null;
+    $longitudReporte = null;
+    if ($guardarCoordenadas && ($latitudEntrada !== '' || $longitudEntrada !== '')) {
+        if (!is_numeric($latitudEntrada) || !is_numeric($longitudEntrada)) {
+            $erroresReporte[] = 'Las coordenadas seleccionadas no son válidas.';
+        } else {
+            $latitudReporte = (float)$latitudEntrada;
+            $longitudReporte = (float)$longitudEntrada;
+            if ($latitudReporte < -90 || $latitudReporte > 90 || $longitudReporte < -180 || $longitudReporte > 180) {
+                $erroresReporte[] = 'Las coordenadas deben estar dentro de los rangos geográficos válidos.';
+            }
+        }
+    }
+
     $archivosValidos = [];
     $mimePermitidos = [
         'image/jpeg' => 'jpg',
@@ -117,6 +328,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_FILES['fotos_reporte']) && is_array($_FILES['fotos_reporte']['name'] ?? null)) {
         $cantidadArchivos = count($_FILES['fotos_reporte']['name']);
+        $erroresCarga = $_FILES['fotos_reporte']['error'] ?? [];
+        $cantidadSeleccionada = is_array($erroresCarga)
+            ? count(array_filter(
+                $erroresCarga,
+                static fn($errorArchivo) => $errorArchivo !== UPLOAD_ERR_NO_FILE
+            ))
+            : 0;
+
+        /*
+         * El límite también se comprueba en el servidor porque el control del
+         * navegador se puede omitir al enviar una petición manual.
+         * Se cuentan solo los campos que realmente recibieron un archivo;
+         * los espacios vacíos que PHP agrega al selector múltiple no cuentan.
+         * Si se supera el máximo, el reporte completo se rechaza antes de mover
+         * cualquier archivo o iniciar la transacción de base de datos.
+         * Así se mantiene el mismo máximo que muestra la interfaz y el respaldo.
+         */
+        if ($cantidadSeleccionada > 5) {
+            $erroresReporte[] = 'Puedes adjuntar máximo 5 imágenes por reporte.';
+        }
+
         $finfo = new finfo(FILEINFO_MIME_TYPE);
 
         for ($i = 0; $i < $cantidadArchivos; $i++) {
@@ -142,7 +374,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $mime = $finfo->file($rutaTemporal);
-            if (!isset($mimePermitidos[$mime]) || @getimagesize($rutaTemporal) === false) {
+            $nombreOriginal = (string)($_FILES['fotos_reporte']['name'][$i] ?? '');
+            $extensionOriginal = strtolower(pathinfo($nombreOriginal, PATHINFO_EXTENSION));
+            $extensionValida = ($mime === 'image/jpeg' && in_array($extensionOriginal, ['jpg', 'jpeg'], true))
+                || ($mime === 'image/png' && $extensionOriginal === 'png');
+            if (!isset($mimePermitidos[$mime]) || !$extensionValida || @getimagesize($rutaTemporal) === false) {
                 $erroresReporte[] = 'Solo se permiten imágenes JPG, JPEG o PNG válidas.';
                 continue;
             }
@@ -155,47 +391,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if (!$erroresReporte) {
-        $directorioFotos = __DIR__ . '/../uploads/reportes';
-        if (!is_dir($directorioFotos) && !mkdir($directorioFotos, 0755, true) && !is_dir($directorioFotos)) {
-            $erroresReporte[] = 'No se pudo preparar el directorio para guardar las imágenes.';
-        }
+    /*
+     * No se escriben imagenes en disco ni dentro de MySQL. Si el reporte tiene
+     * fotos, primero se exige la configuracion privada de Cloudinary; sin fotos
+     * la evidencia sigue siendo opcional y el resto del reporte puede guardarse.
+     */
+    $cloudName = trim((string)($configuracion['CLOUDINARY_CLOUD_NAME'] ?? ''));
+    $cloudApiKey = trim((string)($configuracion['CLOUDINARY_API_KEY'] ?? ''));
+    $cloudApiSecret = trim((string)($configuracion['CLOUDINARY_API_SECRET'] ?? ''));
+    if ($archivosValidos && ($cloudName === '' || $cloudApiKey === '' || $cloudApiSecret === '')) {
+        $erroresReporte[] = 'Configura CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET en .env para guardar fotos.';
     }
 
     if (!$erroresReporte) {
-        $rutasGuardadas = [];
+        $fotosCloudinary = [];
         $conexionIniciada = false;
 
         try {
+            /*
+             * Se suben primero todas las imagenes validadas. Si una sola carga
+             * falla, no se inserta un reporte parcial; el bloque de excepcion
+             * elimina las fotos que Cloudinary ya alcanzo a recibir.
+             */
+            foreach ($archivosValidos as $archivo) {
+                $fotosCloudinary[] = subir_foto_cloudinary_reporte(
+                    $archivo['tmp_name'],
+                    $archivo['mime'],
+                    $cloudName,
+                    $cloudApiKey,
+                    $cloudApiSecret
+                );
+            }
+
             $conexion->begin_transaction();
             $conexionIniciada = true;
 
-            foreach ($archivosValidos as $archivo) {
-                $nombreSeguro = bin2hex(random_bytes(16)) . '.' . $archivo['extension'];
-                $destinoAbsoluto = $directorioFotos . DIRECTORY_SEPARATOR . $nombreSeguro;
-                if (!move_uploaded_file($archivo['tmp_name'], $destinoAbsoluto)) {
-                    throw new RuntimeException('No fue posible mover una de las imágenes cargadas.');
-                }
-                $rutasGuardadas[] = [
-                    'ruta' => 'uploads/reportes/' . $nombreSeguro,
-                    'mime' => $archivo['mime'],
-                    'absoluta' => $destinoAbsoluto,
-                ];
-            }
-
-            $fotoPrincipal = $rutasGuardadas[0]['ruta'] ?? null;
+            $fotoPrincipal = $fotosCloudinary[0]['url'] ?? null;
             $estadoAnimalBD = $estadoAnimal !== '' ? $estadoAnimal : null;
             $razaBD = $razaReporte !== '' ? $razaReporte : null;
             $colorBD = $colorReporte !== '' ? $colorReporte : null;
+            $barrioBD = $barrioReporte !== '' ? $barrioReporte : null;
+            $latitudBD = $latitudReporte;
+            $longitudBD = $longitudReporte;
 
             $insertarReporte = $conexion->prepare(
                 'INSERT INTO reporte
                 (tipo_reporte, titulo, descripcion, especie, raza, color, fecha_reporte,
-                 estado_animal, foto, ubicacion, documento_usuario)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                 estado_animal, foto, ubicacion, documento_usuario, departamento, municipio,
+                 barrio, direccion_privada, latitud, longitud, nombre_contacto,
+                 telefono_contacto, correo_contacto, medio_contacto, publicar_contacto)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             $insertarReporte->bind_param(
-                'sssssssssss',
+                'sssssssssssssssddssssi',
                 $tipoReporte,
                 $tituloReporte,
                 $descripcionReporte,
@@ -206,47 +454,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $estadoAnimalBD,
                 $fotoPrincipal,
                 $ubicacionReporte,
-                $documentoUsuario
+                $documentoUsuario,
+                $departamentoReporte,
+                $municipioReporte,
+                $barrioBD,
+                $direccionPrivadaReporte,
+                $latitudBD,
+                $longitudBD,
+                $nombreContacto,
+                $telefonoContacto,
+                $correoContacto,
+                $medioContacto,
+                $publicarContacto
             );
             $insertarReporte->execute();
             $idReporte = (int)$conexion->insert_id;
             $insertarReporte->close();
 
-            if ($rutasGuardadas) {
+            if ($fotosCloudinary) {
                 $insertarFoto = $conexion->prepare(
-                    'INSERT INTO reporte_foto (reporte_id, ruta_foto, tipo_archivo) VALUES (?, ?, ?)'
+                    'INSERT INTO reporte_foto (reporte_id, ruta_foto, tipo_archivo, public_id) VALUES (?, ?, ?, ?)'
                 );
-                foreach ($rutasGuardadas as $foto) {
-                    $rutaFoto = $foto['ruta'];
+                foreach ($fotosCloudinary as $foto) {
+                    $rutaFoto = $foto['url'];
                     $tipoArchivo = $foto['mime'];
-                    $insertarFoto->bind_param('iss', $idReporte, $rutaFoto, $tipoArchivo);
+                    $publicIdFoto = $foto['public_id'];
+                    $insertarFoto->bind_param('isss', $idReporte, $rutaFoto, $tipoArchivo, $publicIdFoto);
                     $insertarFoto->execute();
                 }
                 $insertarFoto->close();
             }
 
             $conexion->commit();
-            $_SESSION['mensaje_reporte_exito'] = 'Tu reporte se registró correctamente.';
+            $_SESSION['mensaje_reporte_exito'] = 'Tu reporte se registro correctamente.';
             header('Location: crear_reporte.php');
             exit;
         } catch (Throwable $error) {
             if ($conexionIniciada) {
                 $conexion->rollback();
             }
-            foreach ($rutasGuardadas ?? [] as $foto) {
-                if (is_file($foto['absoluta'])) {
-                    @unlink($foto['absoluta']);
-                }
+            /*
+             * MySQL y Cloudinary no comparten una transaccion. Por eso, si la
+             * base rechaza el reporte, se destruye cada public_id de este intento
+             * para evitar referencias rotas o imagenes remotas sin propietario.
+             */
+            foreach ($fotosCloudinary as $foto) {
+                eliminar_foto_cloudinary_reporte(
+                    $foto['public_id'],
+                    $cloudName,
+                    $cloudApiKey,
+                    $cloudApiSecret
+                );
             }
             error_log('Error guardando reporte en MonPet: ' . $error->getMessage());
-            $erroresReporte[] = 'No fue posible guardar el reporte. Verifica que la actualización de la base de datos esté instalada e inténtalo nuevamente.';
+            $erroresReporte[] = 'No fue posible completar el reporte. Verifica la migracion de la base de datos y la conexion con Cloudinary e intentalo nuevamente.';
         }
     }
 }
 
 $mensajeExito = $_SESSION['mensaje_reporte_exito'] ?? '';
 unset($_SESSION['mensaje_reporte_exito']);
-$tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
+$tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? '');
 ?>
 
 <!DOCTYPE html>
@@ -257,12 +525,20 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Crear reporte - MonPet</title>
     <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-    <link rel="stylesheet" href="../css/crear_reporte.css?v=20261117-ajuste2">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+    <link rel="stylesheet" href="../css/crear_reporte.css?v=20261127-reportes">
+    <link rel="stylesheet" href="../css/footer_compartido.css">
 </head>
 
 <body>
-    <!-- HEADER PRINCIPAL: estilos compartidos de la interfaz MonPet -->
+    <!--
+        Esta cabecera reutiliza la estructura de configuracion.php para que
+        la navegación y el perfil tengan el mismo aspecto y comportamiento.
+        Las rutas se conservan desde la carpeta paginas, incluidos los destinos
+        pendientes que ya forman parte de la navegación general de MonPet.
+    -->
     <header>
         <div class="contenedor-logo">
             <a href="../index.php" aria-label="Ir al inicio de MonPet">
@@ -274,31 +550,58 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
             </a>
         </div>
 
-        <nav class="links-navegacion" aria-label="Navegación principal">
-            <ul>
-                <li><a href="../index.php">Inicio</a></li>
-                <li><a href="../paginas/adopcion.php">Adopción</a></li>
-                <li><a href="../paginas/reportes_comunidad.php">Reportes</a></li>
-                <li><a href="../paginas/Refugios.php">Refugios</a></li>
-                <li><a href="../paginas/Jornadas.php">Jornadas</a></li>
-                <li><a href="../paginas/Nosotros.php">Nosotros</a></li>
-            </ul>
-        </nav>
+        <?php require __DIR__ . "/../includes/menu_horizontal.php"; ?>
 
         <div class="acciones-usuario">
-            <button type="button" class="boton-mensajes" aria-label="Notificaciones">
-                <i class="fa-regular fa-bell" aria-hidden="true"></i>
-                <span class="contador-alertas">3</span>
-            </button>
-            <div class="perfil-usuario">
-                <img src="../img/perfil.jpg" alt="Foto de perfil" class="foto-usuario">
-                <span><?= escapar_reporte($nombreUsuario) ?></span>
-                <button type="button" aria-label="Opciones del perfil">
-                    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-                </button>
-            </div>
-        </div>
+    <?php if ($usuarioAutenticado): ?>
+        <a class="perfil-usuario" href="configuracion.php"><span class="foto-usuario foto-iniciales"><?= escapar_reporte($inicialUsuario) ?></span><span class="info-usuario"><strong><?= escapar_reporte($nombreUsuario) ?></strong><small>Mi cuenta</small></span></a>
+    <?php endif; ?>
+</div>
     </header>
+
+
+    <div class="contenedor-principal-reportes">
+        <aside class="barra-lateral-reportes">
+            <nav class="navegacion-lateral-reportes" aria-label="Menú de usuario">
+                <a href="#tipo_reporte" class="elemento-navegacion-reportes">
+                    <i class="fa-solid fa-house" aria-hidden="true"></i>
+                    <span>Tipo Reporte</span>
+                </a>
+
+                <a href="#informacion_reporte" class="elemento-navegacion-reportes">
+                    <i class="fa-regular fa-user" aria-hidden="true"></i>
+                    <span>Informacion del Reporte</span>
+                </a>
+
+                <a href="#ubicacion_reporte" class="elemento-navegacion-reportes">
+                    <i class="fa-regular fa-star" aria-hidden="true"></i>
+                    <span>Ubicacion Reporte</span>
+                </a>
+
+                <a href="#informacion_reportante" class="elemento-navegacion-reportes">
+                    <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                    <span>Informacion Reportante</span>
+                </a>
+
+                <a href="#evidencias_reporte" class="elemento-navegacion-reportes" aria-current="page">
+                    <i class="fa-regular fa-flag" aria-hidden="true"></i>
+                    <span>Archivos Adjuntos</span>
+                </a>
+            </nav>
+
+            <div class="tarjeta-ayuda-reportes">
+                <div class="icono-ayuda-reportes">
+                    <i class="fa-solid fa-headset" aria-hidden="true"></i>
+                </div>
+                <div class="informacion-ayuda-reportes">
+                    <h3>¿Necesitas ayuda?</h3>
+                    <p>Estamos aquí para ayudarte.</p>
+                    <a class="enlace-soporte-reportes" href="no_disponible.php?seccion=contacto">
+                        Contactar soporte <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </aside>
 
     <main class="contenido-crear-reporte">
 
@@ -315,7 +618,7 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
 
             <i class="fa-solid fa-chevron-right separador-ruta-reporte"></i>
 
-            <a href="../paginas/reportes_comunidad.php" class="enlace-ruta-reporte">
+            <a href="reportes_comunidad.php" class="enlace-ruta-reporte">
                 Reportes
             </a>
 
@@ -334,7 +637,7 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                 <i class="fa-solid fa-bullhorn"></i>
             </div>
 
-            <div class="texto-encabezado-reporte">
+            <div class="texto-encabezado-reporte" id="tipo_reporte">
 
                 <h1>Crear reporte</h1>
 
@@ -375,6 +678,19 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                 Para registrar un reporte debes iniciar sesión con una cuenta de MonPet.
             </div>
         <?php endif; ?>
+
+        <!--
+            Este formulario separado reserva una solicitud AJAX exclusiva para analizar una imagen.
+            La foto de identificación no se mezcla con las evidencias que acompañan el reporte.
+            JavaScript añade la especie elegida y el consentimiento solo cuando se pulsa Analizar.
+            El token CSRF mantiene la solicitud asociada a esta sesión de MonPet.
+            El resultado solo se muestra como sugerencia; no sustituye la información escrita.
+            La persona decide si acepta una sugerencia o continúa completando los datos manualmente.
+            Si falta una clave o capacidad del proveedor, el análisis informa el motivo y el reporte sigue.
+        -->
+        <form id="form-analisis-mascota" method="post" enctype="multipart/form-data" hidden>
+            <input type="hidden" name="csrf_token" value="<?= escapar_reporte($tokenAnalisisMascota) ?>">
+        </form>
 
         <form class="formulario-crear-reporte" id="formulario-reporte" method="POST"
             action="crear_reporte.php" enctype="multipart/form-data">
@@ -453,7 +769,7 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
 
         <section class="seccion-reporte seccion-informacion-reporte">
 
-            <div class="titulo-seccion-reporte">
+            <div class="titulo-seccion-reporte" id="informacion_reporte">
 
                 <span class="numero-seccion-reporte">2</span>
 
@@ -545,6 +861,23 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                 </div>
 
 
+                <div class="analisis-raza-reporte" aria-labelledby="titulo-analisis-raza">
+                    <h3 id="titulo-analisis-raza"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> ¿Quieres una sugerencia de raza?</h3>
+                    <label class="selector-foto-analisis" for="foto_analisis">
+                        <i class="fa-regular fa-image" aria-hidden="true"></i>
+                        <span>Elegir foto de análisis (JPG, PNG o WebP; máximo 10 MB)</span>
+                        <input type="file" id="foto_analisis" name="foto_analisis" form="form-analisis-mascota" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+                    </label>
+                    <img id="vista-previa-analisis" class="vista-previa-analisis" alt="Vista previa privada de la foto para análisis" hidden>
+                    <label class="consentimiento-analisis-raza" for="consentimiento-analisis-raza">
+                    </label>
+                    <button type="button" id="boton-analizar-raza" class="boton-analizar-raza">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Analizar foto
+                    </button>
+                    <p id="estado-analisis-raza" class="estado-analisis-raza" role="status" aria-live="polite"></p>
+                    <div id="sugerencias-analisis-raza" class="sugerencias-analisis-raza" aria-label="Sugerencias de raza" hidden></div>
+                </div>
+
                 <!-- Color -->
                 <div class="campo-reporte campo-color-reporte">
 
@@ -627,7 +960,7 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
 
         <section class="seccion-reporte seccion-ubicacion-reporte">
 
-            <div class="titulo-seccion-reporte">
+            <div class="titulo-seccion-reporte" id="ubicacion_reporte">
 
                 <span class="numero-seccion-reporte">3</span>
 
@@ -654,22 +987,50 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
             </div>
 
 
+            <button type="button" class="boton-gps-reporte" id="usar_ubicacion_actual">
+                <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+                Usar mi ubicaci&oacute;n actual
+            </button>
+            <p class="estado-ubicacion-reporte" id="estado-ubicacion-reporte" role="status" aria-live="polite">
+                El GPS es opcional. Tambi&eacute;n puedes marcar el lugar en el mapa o escribirlo manualmente.
+            </p>
+
             <label class="ubicacion-actual-reporte">
 
-                <input type="checkbox" id="usar_ubicacion_actual" name="usar_ubicacion_actual" checked>
+                <!-- Esta casilla da consentimiento explicito para guardar el punto exacto. -->
+                <input type="checkbox" id="guardar_coordenadas" name="guardar_coordenadas" value="1"
+                    <?= !empty($_POST['guardar_coordenadas']) ? 'checked' : '' ?>>
 
                 <span class="cuadro-checkbox-reporte">
                     <i class="fa-solid fa-check"></i>
                 </span>
 
                 <span>
-                    Usar mi ubicación actual
+                    Guardar las coordenadas exactas en este reporte (opcional)
                 </span>
 
                 <i class="fa-solid fa-location-dot icono-ubicacion-actual"></i>
 
             </label>
 
+
+            <div class="campos-ubicacion-reporte">
+                <div class="campo-reporte">
+                    <label for="departamento_reporte">Departamento <span>*</span></label>
+                    <input type="text" id="departamento_reporte" name="departamento_reporte" maxlength="80" required
+                        value="<?= valor_reporte('departamento_reporte') ?>" placeholder="Ej. Cundinamarca">
+                </div>
+                <div class="campo-reporte">
+                    <label for="municipio_reporte">Municipio <span>*</span></label>
+                    <input type="text" id="municipio_reporte" name="municipio_reporte" maxlength="100" required
+                        value="<?= valor_reporte('municipio_reporte') ?>" placeholder="Ej. Soacha">
+                </div>
+                <div class="campo-reporte">
+                    <label for="barrio_reporte">Barrio <span class="campo-opcional-reporte">(opcional)</span></label>
+                    <input type="text" id="barrio_reporte" name="barrio_reporte" maxlength="100"
+                        value="<?= valor_reporte('barrio_reporte') ?>" placeholder="Nombre del barrio">
+                </div>
+            </div>
 
             <div class="campo-reporte campo-direccion-reporte">
 
@@ -686,15 +1047,23 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
 
 
             <!-- Área destinada al mapa -->
+            <input type="hidden" id="latitud_reporte" name="latitud_reporte" value="<?= valor_reporte('latitud_reporte') ?>">
+            <input type="hidden" id="longitud_reporte" name="longitud_reporte" value="<?= valor_reporte('longitud_reporte') ?>">
+
             <div class="mapa-ubicacion-reporte">
+                <div id="mapa-reporte" class="mapa-leaflet-reporte" role="application" aria-label="Mapa para seleccionar la ubicaci&oacute;n del reporte">
+                    <p>El mapa se cargar&aacute; cuando haya conexi&oacute;n a internet.</p>
+                </div>
+
+                <span class="etiqueta-coordenada-reporte" id="coordenadas-mapa-reporte">Haz clic en el mapa para marcar el punto</span>
 
                 <div class="controles-mapa-reporte">
 
-                    <button type="button" aria-label="Acercar mapa">
+                    <button type="button" id="acercar-mapa-reporte" aria-label="Acercar mapa">
                         +
                     </button>
 
-                    <button type="button" aria-label="Alejar mapa">
+                    <button type="button" id="alejar-mapa-reporte" aria-label="Alejar mapa">
                         −
                     </button>
 
@@ -706,10 +1075,8 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                 </div>
 
 
-                <div class="nombre-lugar-mapa">
-                    Parque Principal
-                    <br>
-                    de Soacha
+                <div class="nombre-lugar-mapa" aria-hidden="true">
+                    Selecciona el punto
                 </div>
 
 
@@ -722,19 +1089,74 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                 </button>
 
             </div>
-
+                <p class="nota-privacidad-ubicacion-reporte">
+                La direcci&oacute;n sugerida se aproxima al punto del mapa y puedes editarla. Solo se env&iacute;an coordenadas para consultar esa referencia; tambi&eacute;n puedes escribirla manualmente. Atribuci&oacute;n: &copy; OpenStreetMap contributors.
+                </p>
         </section>
 
 
         <!-- =====================================================
-             PASO 4 - FOTOS Y EVIDENCIAS
+             PASO 4 - DATOS DE CONTACTO
+             ===================================================== -->
+
+        <section class="seccion-reporte seccion-contacto-reporte">
+            <div class="titulo-seccion-reporte" id="informacion_reportante">
+                <span class="numero-seccion-reporte">4</span>
+                <div>
+                    <h2>Informaci&oacute;n de contacto</h2>
+                    <p>Estos datos se usan para coordinar sobre este reporte.</p>
+                </div>
+            </div>
+
+            <div class="aviso-contacto-reporte">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                <span>Se precargan desde tu cuenta. Puedes editarlos para este reporte sin cambiar tu perfil.</span>
+            </div>
+
+            <div class="campos-contacto-reporte">
+                <div class="campo-reporte">
+                    <label for="nombre_contacto">Nombre de contacto <span>*</span></label>
+                    <input type="text" id="nombre_contacto" name="nombre_contacto" maxlength="100" required autocomplete="name"
+                        value="<?= valor_reporte('nombre_contacto', $nombreUsuario) ?>">
+                </div>
+                <div class="campo-reporte">
+                    <label for="telefono_contacto">N&uacute;mero de tel&eacute;fono <span>*</span></label>
+                    <input type="tel" id="telefono_contacto" name="telefono_contacto" maxlength="20" required autocomplete="tel"
+                        pattern="[0-9+() -]{7,20}" value="<?= valor_reporte('telefono_contacto', (string) $telefonoUsuario) ?>"
+                        placeholder="Ej. +57 300 123 4567">
+                </div>
+                <div class="campo-reporte">
+                    <label for="correo_contacto">Correo electr&oacute;nico <span>*</span></label>
+                    <input type="email" id="correo_contacto" name="correo_contacto" maxlength="100" required autocomplete="email"
+                        value="<?= valor_reporte('correo_contacto', (string) $correoUsuario) ?>">
+                </div>
+                <div class="campo-reporte">
+                    <label for="medio_contacto">Medio de contacto preferido <span>*</span></label>
+                    <select id="medio_contacto" name="medio_contacto" required>
+                        <option value="">Selecciona una opci&oacute;n</option>
+                        <option value="whatsapp" <?= (($_POST['medio_contacto'] ?? '') === 'whatsapp') ? 'selected' : '' ?>>WhatsApp</option>
+                        <option value="llamada" <?= (($_POST['medio_contacto'] ?? '') === 'llamada') ? 'selected' : '' ?>>Llamada</option>
+                        <option value="correo" <?= (($_POST['medio_contacto'] ?? '') === 'correo') ? 'selected' : '' ?>>Correo electr&oacute;nico</option>
+                    </select>
+                </div>
+            </div>
+
+            <label class="consentimiento-contacto-reporte" for="publicar_contacto">
+                <input type="checkbox" id="publicar_contacto" name="publicar_contacto" value="1"
+                    <?= !empty($_POST['publicar_contacto']) ? 'checked' : '' ?>>
+                <span>Autorizo enviar esta foto al proveedor externo seleccionado para recibir sugerencias de raza y que MonPet intente solicitar su eliminación al terminar, sujeto a las reglas de retención del proveedor.</span>
+            </label>
+        </section>
+
+        <!-- =====================================================
+             PASO 5 - FOTOS Y EVIDENCIAS
              ===================================================== -->
 
         <section class="seccion-reporte seccion-evidencias-reporte">
 
-            <div class="titulo-seccion-reporte">
+            <div class="titulo-seccion-reporte" id="evidencias_reporte">
 
-                <span class="numero-seccion-reporte">4</span>
+                <span class="numero-seccion-reporte">5</span>
 
                 <div>
                     <h2>Fotos y evidencias</h2>
@@ -763,13 +1185,17 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                         JPG, PNG (máx. 5 MB por imagen)
                     </small>
 
-                    <input type="file" id="fotos_reporte" name="fotos_reporte[]" accept=".jpg,.jpeg,.png" multiple>
+                    <input type="file" id="fotos_reporte" name="fotos_reporte[]" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple aria-label="Seleccionar fotos del reporte">
 
                 </label>
 
 
-                <!-- La vista previa de archivos se incorporará en la etapa de JavaScript. -->
-                <div class="estado-sin-evidencias" aria-live="polite">
+                <!--
+                    Este panel conserva el tamaño y la apariencia del estado vacío.
+                    crear_reporte.js actualiza su contenido con las fotos elegidas
+                    y anuncia el número seleccionado a tecnologías de asistencia.
+                -->
+                <div class="estado-sin-evidencias" id="vista-previa-fotos" aria-live="polite">
                     <i class="fa-regular fa-images" aria-hidden="true"></i>
                     <span>Las imágenes seleccionadas aparecerán aquí.</span>
                 </div>
@@ -783,6 +1209,8 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
                 </label>
             </div>
 
+
+            <small class="estado-archivos-reporte" id="estado-archivos-reporte" role="status" aria-live="polite"></small>
 
             <div class="aviso-revision-reporte">
 
@@ -803,7 +1231,7 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
 
             <div class="acciones-reporte">
 
-                <a href="../paginas/reportes_comunidad.php" class="boton-cancelar-reporte">
+                <a href="reportes_comunidad.php" class="boton-cancelar-reporte">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     Cancelar
                 </a>
@@ -823,103 +1251,18 @@ $tipoSeleccionado = (string)($_POST['tipo_reporte'] ?? 'perdida');
         </form>
 
     </main>
+    </div>
 
-    <!-- FOOTER PRINCIPAL -->
-    <footer class="footer">
+    <!--
+        El pie de página usa los mismos bloques, enlaces y comportamiento
+        responsive de configuracion.php; las rutas son relativas a paginas.
+    -->
+    <?php require __DIR__ . "/../includes/footer_monpet.php"; ?>
 
-        <div class="footer-onda">
-            <img src="../img/fondo_onda_2.png" alt="fondo_footer">
-        </div>
-
-        <div class="footer-contenedor">
-
-            <div class="footer-logo">
-                <div class="icono-logo2">
-                    <i class="fa-solid fa-paw"></i>
-                </div>
-                <div class="footer-informacion">
-                    <h2>MonPet</h2>
-                    <p>
-                        Conectamos corazones para que cada <br>mascota
-                        encuentre un hogar lleno<br>de amor y cuidado.
-                    </p>
-
-                    <div class="footer-redes" aria-label="Redes sociales de MonPet">
-                        <span aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></span>
-                        <span aria-label="Instagram"><i class="fa-brands fa-instagram"></i></span>
-                        <span aria-label="TikTok"><i class="fa-brands fa-tiktok"></i></span>
-                        <span aria-label="YouTube"><i class="fa-brands fa-youtube"></i></span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="footer-enlaces">
-                <h3>Enlaces rápidos</h3>
-
-                <ul>
-                    <li><a href="../index.php">Inicio</a></li>
-                    <li><a href="../paginas/adopcion.php">Adopción</a></li>
-                    <li><a href="../paginas/reportes_comunidad.php">Reportes</a></li>
-                    <li><a href="../paginas/Refugios.php">Refugios</a></li>
-                    <li><a href="../paginas/Nosotros.php">Nosotros</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-ayuda">
-                <h3>Ayuda</h3>
-
-                <ul>
-                    <li><a href="../paginas/preguntas_frecuentes.php">Preguntas frecuentes</a></li>
-                    <li><a href="../paginas/como_adoptar.php">Cómo adoptar</a></li>
-                    <li><a href="../paginas/consejos_cuidado.php">Consejos de cuidado</a></li>
-                    <li><a href="../paginas/contáctanos.php">Contáctanos</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-legal">
-                <h3>Información legal</h3>
-
-                <ul>
-                    <li><span class="enlace-pendiente">Términos y condiciones</span></li>
-                    <li><span class="enlace-pendiente">Política de privacidad</span></li>
-                    <li><span class="enlace-pendiente">Aviso legal</span></li>
-                </ul>
-            </div>
-
-            <div class="footer-contacto">
-                <h3>Contacto</h3>
-
-                <ul>
-                    <li>
-                        <i class="fa-solid fa-location-dot"></i>
-                        Bogotá, Colombia
-                    </li>
-
-                    <li>
-                        <i class="fa-solid fa-envelope"></i>
-                        <a href="mailto:contacto@monpet.com">contacto@monpet.com</a>
-                    </li>
-
-                    <li>
-                        <i class="fa-solid fa-phone"></i>
-                        <a href="tel:+573001234567">+57 300 123 4567</a>
-                    </li>
-
-                    <li>
-                        <i class="fa-regular fa-clock"></i>
-                        Lun - Vie: 8:00 a.m. - 6:00 p.m.
-                    </li>
-                </ul>
-            </div>
-
-        </div>
-
-        <div class="footer-inferior">
-            <p>© 2026 MonPet. Todos los derechos reservados.</p>
-        </div>
-
-    </footer>
-
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
+    <script src="../js/crear_reporte.js?v=20261127-reportes" defer></script>
+    <script src="../js/crear_reporte_analisis.js?v=20261127-reportes" defer></script>
 
 </body>
 

@@ -330,22 +330,19 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
             </a>
         </div>
 
-        <nav class="links-navegacion" aria-label="Navegación principal">
-            <ul>
-                <li><a href="../index.php">Inicio</a></li>
-                <li><a href="solicitud_adopcion.php">Adopción</a></li>
-                <li><a href="reportes_comunidad.php">Reportes</a></li>
-                <li><a href="refugios.php">Refugios</a></li>
-                <li><a href="jornadas.php">Jornadas</a></li>
-                <li><a href="nosotros.php">Nosotros</a></li>
-            </ul>
-        </nav>
+        <!--
+            La configuracion reutiliza el mismo menu horizontal que el resto de las paginas.
+            El include ajusta los prefijos para rutas relativas dentro de /paginas.
+            Los modulos pendientes conducen a una respuesta 404 clara.
+            Las opciones de inicio y registro solo aparecen cuando la sesion es visitante.
+            La identidad y los permisos siguen dependiendo de la sesion validada en PHP.
+            Un menu comun mantiene iguales las etiquetas y destinos entre interfaces.
+            El perfil apunta a esta pagina porque no existe un perfil_usuario.php separado.
+        -->
+        <?php require __DIR__ . '/../includes/menu_horizontal.php'; ?>
 
         <div class="acciones-usuario">
-            <span class="boton-mensajes icono-notificacion-estatico" aria-label="Notificaciones">
-                <i class="fa-solid fa-bell" aria-hidden="true"></i>
-            </span>
-            <a class="perfil-usuario" href="perfil_usuario.php">
+            <a class="perfil-usuario" href="configuracion.php">
                 <span class="foto-usuario foto-iniciales"><?= monpetEscape($inicialUsuario) ?></span>
                 <span class="info-usuario">
                     <strong><?= monpetEscape($nombreCompleto) ?></strong>
@@ -364,7 +361,7 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                     <span>Inicio</span>
                 </a>
 
-                <a href="perfil_usuario.php" class="elemento-navegacion-reportes">
+                <a href="configuracion.php" class="elemento-navegacion-reportes">
                     <i class="fa-regular fa-user" aria-hidden="true"></i>
                     <span>Mi perfil</span>
                 </a>
@@ -379,12 +376,12 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                     <span>Mis solicitudes</span>
                 </a>
 
-                <a href="perfil_usuario_reportes.php" class="elemento-navegacion-reportes">
+                <a href="no_disponible.php?seccion=mis-reportes" class="elemento-navegacion-reportes">
                     <i class="fa-regular fa-flag" aria-hidden="true"></i>
                     <span>Mis reportes</span>
                 </a>
 
-                <a href="mensajes.php" class="elemento-navegacion-reportes">
+                <a href="no_disponible.php?seccion=mensajes" class="elemento-navegacion-reportes">
                     <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
                     <span>Mensajes</span>
                 </a>
@@ -402,7 +399,7 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                 <div class="informacion-ayuda-reportes">
                     <h3>¿Necesitas ayuda?</h3>
                     <p>Estamos aquí para ayudarte.</p>
-                    <a class="enlace-soporte-reportes" href="contacto.php">
+                    <a class="enlace-soporte-reportes" href="no_disponible.php?seccion=contacto">
                         Contactar soporte <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                     </a>
                 </div>
@@ -437,7 +434,7 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
             <div class="migas-pan-reportes" aria-label="Ruta de navegación">
                 <a href="../index.php"><i class="fa-solid fa-house" aria-hidden="true"></i> Inicio</a>
                 <i class="fa-solid fa-chevron-right separador-miga-reportes" aria-hidden="true"></i>
-                <a href="perfil_usuario.php">Mi cuenta</a>
+                <a href="configuracion.php">Mi cuenta</a>
                 <i class="fa-solid fa-chevron-right separador-miga-reportes" aria-hidden="true"></i>
                 <span aria-current="page">Configuración</span>
             </div>
@@ -730,10 +727,10 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                     <h2>MonPet</h2>
                     <p>Conectamos corazones para que cada mascota encuentre un hogar lleno de amor y cuidado.</p>
                     <div class="footer-redes" aria-label="Redes sociales">
-                        <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Facebook; perfil oficial de MonPet pendiente de configurar" title="Facebook (configurar perfil oficial de MonPet)"><i class="fa-brands fa-facebook-f" aria-hidden="true"></i></a>
-                        <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Instagram; perfil oficial de MonPet pendiente de configurar" title="Instagram (configurar perfil oficial de MonPet)"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
-                        <a href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer" aria-label="Abrir TikTok; perfil oficial de MonPet pendiente de configurar" title="TikTok (configurar perfil oficial de MonPet)"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a>
-                        <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" aria-label="Abrir YouTube; canal oficial de MonPet pendiente de configurar" title="YouTube (configurar canal oficial de MonPet)"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a>
+                        <a href="no_disponible.php?seccion=redes-sociales" aria-label="Redes oficiales pendientes de configurar" title="Redes oficiales pendientes de configurar"><i class="fa-brands fa-facebook-f" aria-hidden="true"></i></a>
+                        <a href="no_disponible.php?seccion=redes-sociales" aria-label="Redes oficiales pendientes de configurar" title="Redes oficiales pendientes de configurar"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+                        <a href="no_disponible.php?seccion=redes-sociales" aria-label="Redes oficiales pendientes de configurar" title="Redes oficiales pendientes de configurar"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a>
+                        <a href="no_disponible.php?seccion=redes-sociales" aria-label="Redes oficiales pendientes de configurar" title="Redes oficiales pendientes de configurar"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a>
                     </div>
                 </div>
             </div>
@@ -742,39 +739,39 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                 <h3>Enlaces rápidos</h3>
                 <ul>
                     <li><a href="../index.php">Inicio</a></li>
-                    <li><a href="solicitud_adopcion.php">Adopción</a></li>
+                    <li><a href="../index.php#mascotas">Adopción</a></li>
                     <li><a href="reportes_comunidad.php">Reportes</a></li>
-                    <li><a href="refugios.php">Refugios</a></li>
-                    <li><a href="nosotros.php">Nosotros</a></li>
+                    <li><a href="no_disponible.php?seccion=refugios">Refugios</a></li>
+                    <li><a href="no_disponible.php?seccion=nosotros">Nosotros</a></li>
                 </ul>
             </div>
 
             <div class="footer-ayuda">
                 <h3>Ayuda</h3>
                 <ul>
-                    <li><a href="preguntas_frecuentes.php">Preguntas frecuentes</a></li>
-                    <li><a href="como_adoptar.php">Cómo adoptar</a></li>
+                    <li><a href="no_disponible.php?seccion=preguntas-frecuentes">Preguntas frecuentes</a></li>
+                    <li><a href="no_disponible.php?seccion=como-adoptar">Cómo adoptar</a></li>
                     <li><a href="consejos_cuidado.php">Consejos de cuidado</a></li>
-                    <li><a href="contacto.php">Contáctanos</a></li>
+                    <li><a href="no_disponible.php?seccion=contacto">Contáctanos</a></li>
                 </ul>
             </div>
 
             <div class="footer-legal">
                 <h3>Información legal</h3>
                 <ul>
-                    <li><a href="terminos_condiciones.php">Términos y condiciones</a></li>
-                    <li><a href="politica_privacidad.php">Política de privacidad</a></li>
-                    <li><a href="aviso_legal.php">Aviso legal</a></li>
+                    <li><a href="no_disponible.php?seccion=terminos">Términos y condiciones</a></li>
+                    <li><a href="no_disponible.php?seccion=privacidad">Política de privacidad</a></li>
+                    <li><a href="no_disponible.php?seccion=aviso-legal">Aviso legal</a></li>
                 </ul>
             </div>
 
             <div class="footer-contacto">
                 <h3>Contacto</h3>
                 <ul>
-                    <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Bogotá, Colombia</li>
-                    <li><i class="fa-solid fa-envelope" aria-hidden="true"></i> contacto@monpet.com</li>
-                    <li><i class="fa-solid fa-phone" aria-hidden="true"></i> +57 300 123 4567</li>
-                    <li><i class="fa-regular fa-clock" aria-hidden="true"></i> Lun - Vie: 8:00 a.m. - 6:00 p.m.</li>
+                    <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Ubicacion de oficina no publicada</li>
+                    <li><i class="fa-solid fa-envelope" aria-hidden="true"></i> Canal de correo pendiente de configuracion</li>
+                    <li><i class="fa-solid fa-phone" aria-hidden="true"></i> Canal telefonico pendiente de configuracion</li>
+                    <li><i class="fa-regular fa-clock" aria-hidden="true"></i> Horario de soporte pendiente de publicar</li>
                 </ul>
             </div>
         </div>

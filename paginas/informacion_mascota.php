@@ -1,41 +1,251 @@
+<?php
+/*
+ * Recupera la ficha de mascota desde las tablas y columnas del respaldo real MonPet.
+ * El identificador de la tarjeta se valida antes de preparar una consulta parametrizada.
+ * La relación de estado usa mascota.estado, tal como define monpet_respaldo_db.sql.
+ * Si la ficha no existe o una consulta falla, la vista conserva su estructura y footer.
+ * Las recomendaciones consultan solo mascotas disponibles distintas de la ficha actual.
+ * Los datos favoritos se obtienen en lote y un fallo de esa tabla no bloquea la página.
+ * Los nombres, descripciones y atributos se escapan antes de llegar al HTML.
+ */
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+require_once __DIR__ . '/../db/conexion.php';
+require_once __DIR__ . '/../includes/favoritos_mascotas.php';
+require_once __DIR__ . '/../includes/mascotas_vista.php';
+
+date_default_timezone_set('America/Bogota');
+/*
+ * Mantiene el helper de escape que usa la plantilla archivada sin imprimir datos crudos.
+ * La codificación de comillas permite insertar nombres en texto, atributos y enlaces.
+ * ENT_SUBSTITUTE evita que una cadena heredada mal codificada rompa el HTML completo.
+ * El helper se limita a la presentación y no modifica valores recuperados de MySQL.
+ * Las URLs locales se validan por separado con monpetUrlFotoMascota antes de mostrarse.
+ * Así se conserva el marcado anterior y se mantiene el escape uniforme de la ficha.
+ * Todos los campos visibles continúan procediendo de la mascota consultada por su ID.
+ */
+function mascota_info_e($valor): string
+{
+    return htmlspecialchars((string) ($valor ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+$documentoUsuarioFicha = trim((string) ($_SESSION['documento_usuario'] ?? ''));
+$escaparFicha = static fn($valor): string => htmlspecialchars((string) ($valor ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$idFichaEntrada = $_GET['id'] ?? $_GET['mascota_id'] ?? null;
+$idFicha = filter_var($idFichaEntrada, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$mascotaActual = null;
+$recomendaciones = [];
+$errorConsultaFicha = false;
+$errorConsultaRecomendaciones = false;
+$mensajeFicha = '';
+$estadosFavoritosFicha = monpetCargarEstadosMascotas($conexion, $documentoUsuarioFicha);
+
+/*
+ * La ficha busca mascota_id con una consulta preparada y mantiene LEFT JOIN para campos opcionales.
+ * El respaldo relaciona raza mediante raza_id, especie mediante id_especie y refugio mediante nit.
+ * No se consulta una tabla estado_mascota, porque la mascota almacena su estado como texto.
+ * Una excepción se registra en el log; la página no imprime SQL ni una advertencia sobre el diseño.
+ * Un ID vacío o no numérico muestra un estado visual explicativo en vez de cargar otra ficha.
+ * La fecha, fotografía y atributos se mantienen nulos cuando el registro no los contiene.
+ * La consulta de recomendaciones se ejecuta solo después de recuperar la mascota principal.
+ */
+if ($idFicha === false || $idFicha === null) {
+    http_response_code(400);
+    $mensajeFicha = 'El identificador de mascota no es válido o no fue proporcionado.';
+} else {
+    try {
+        $consultaMascota = $conexion->prepare(
+            'SELECT m.mascota_id, m.nombre, m.descripcion, m.altura, m.longitud, m.tamano,
+                    m.color, m.foto, m.pelaje, m.fecha_nacimiento, m.fecha_ingreso, m.estado,
+                    r.nombre AS raza, e.nombre AS especie, ref.nombre AS nombre_refugio,
+                    ref.ciudad AS ciudad_refugio
+             FROM mascota AS m
+             LEFT JOIN raza AS r ON r.raza_id = m.raza_id
+             LEFT JOIN especie AS e ON e.id_especie = r.id_especie
+             LEFT JOIN refugio AS ref ON ref.nit = m.nit
+             WHERE m.mascota_id = ?
+             LIMIT 1'
+        );
+        $consultaMascota->bind_param('i', $idFicha);
+        $consultaMascota->execute();
+        $consultaMascota->bind_result(
+            $idMascotaFila,
+            $nombreMascotaFila,
+            $descripcionMascotaFila,
+            $alturaMascotaFila,
+            $longitudMascotaFila,
+            $tamanoMascotaFila,
+            $colorMascotaFila,
+            $fotoMascotaFila,
+            $pelajeMascotaFila,
+            $nacimientoMascotaFila,
+            $ingresoMascotaFila,
+            $estadoMascotaFila,
+            $razaMascotaFila,
+            $especieMascotaFila,
+            $refugioMascotaFila,
+            $ciudadMascotaFila
+        );
+        if ($consultaMascota->fetch()) {
+            $mascotaActual = [
+                'mascota_id' => (int) $idMascotaFila,
+                'nombre' => $nombreMascotaFila,
+                'descripcion' => $descripcionMascotaFila,
+                'altura' => $alturaMascotaFila,
+                'longitud' => $longitudMascotaFila,
+                'tamano' => $tamanoMascotaFila,
+                'color' => $colorMascotaFila,
+                'foto' => $fotoMascotaFila,
+                'pelaje' => $pelajeMascotaFila,
+                'fecha_nacimiento' => $nacimientoMascotaFila,
+                'fecha_ingreso' => $ingresoMascotaFila,
+                'estado' => $estadoMascotaFila,
+                'raza' => $razaMascotaFila,
+                'especie' => $especieMascotaFila,
+                'nombre_refugio' => $refugioMascotaFila,
+                'ciudad_refugio' => $ciudadMascotaFila,
+            ];
+        }
+        $consultaMascota->close();
+    } catch (Throwable $error) {
+        error_log('MonPet información de mascota: no se pudo cargar mascota_id=' . $idFicha . ': ' . $error->getMessage());
+        $errorConsultaFicha = true;
+        http_response_code(500);
+        $mensajeFicha = 'No pudimos cargar esta ficha en este momento. Inténtalo más tarde.';
+    }
+
+    if (!$mascotaActual && !$errorConsultaFicha) {
+        http_response_code(404);
+        $mensajeFicha = 'No encontramos esta mascota en los registros de MonPet.';
+    }
+}
+
+/*
+ * Las sugerencias muestran solo mascotas disponibles y excluyen el registro de esta ficha.
+ * Se conserva el mismo orden por fecha de ingreso y el límite pequeño del diseño anterior.
+ * El resultado se recupera con bind_result para no depender de la extensión mysqlnd.
+ * Si esta consulta secundaria falla, el detalle de la mascota sigue mostrándose normalmente.
+ * Una lista realmente vacía comunica el estado sin crear tarjetas de demostración.
+ * Los favoritos de cada tarjeta se resuelven en el mapa cargado al principio de la página.
+ * Las fechas faltantes pasan por el helper y se muestran como no registradas.
+ */
+if ($mascotaActual) {
+    try {
+        $consultaRecomendaciones = $conexion->prepare(
+            "SELECT m.mascota_id, m.nombre, m.foto, m.tamano, m.fecha_nacimiento,
+                    r.nombre AS raza, e.nombre AS especie, ref.ciudad AS ciudad_refugio
+             FROM mascota AS m
+             LEFT JOIN raza AS r ON r.raza_id = m.raza_id
+             LEFT JOIN especie AS e ON e.id_especie = r.id_especie
+             LEFT JOIN refugio AS ref ON ref.nit = m.nit
+             WHERE m.mascota_id <> ? AND LOWER(TRIM(m.estado)) = 'disponible'
+             ORDER BY m.fecha_ingreso DESC, m.mascota_id DESC
+             LIMIT 4"
+        );
+        $consultaRecomendaciones->bind_param('i', $mascotaActual['mascota_id']);
+        $consultaRecomendaciones->execute();
+        $consultaRecomendaciones->bind_result($idRecomendacion, $nombreRecomendacion, $fotoRecomendacion, $tamanoRecomendacion, $nacimientoRecomendacion, $razaRecomendacion, $especieRecomendacion, $ciudadRecomendacion);
+        while ($consultaRecomendaciones->fetch()) {
+            $recomendaciones[] = [
+                'mascota_id' => (int) $idRecomendacion,
+                'nombre' => $nombreRecomendacion,
+                'foto' => $fotoRecomendacion,
+                'tamano' => $tamanoRecomendacion,
+                'fecha_nacimiento' => $nacimientoRecomendacion,
+                'raza' => $razaRecomendacion,
+                'especie' => $especieRecomendacion,
+                'ciudad_refugio' => $ciudadRecomendacion,
+            ];
+        }
+        $consultaRecomendaciones->close();
+    } catch (Throwable $error) {
+        error_log('MonPet información de mascota: no se pudieron cargar recomendaciones: ' . $error->getMessage());
+        $errorConsultaRecomendaciones = true;
+        $recomendaciones = [];
+    }
+}
+
+$nombreMascota = trim((string) ($mascotaActual['nombre'] ?? ''));
+$estadoMascota = trim((string) ($mascotaActual['estado'] ?? '')) ?: 'Estado no registrado';
+$puedeSolicitar = strtolower($estadoMascota) === 'disponible';
+$fotoMascota = $mascotaActual ? monpetUrlFotoMascota((string) ($mascotaActual['foto'] ?? ''), '../') : null;
+$edadMascota = monpetEdadMascota($mascotaActual['fecha_nacimiento'] ?? null);
+$razaMascota = trim((string) ($mascotaActual['raza'] ?? '')) ?: 'Raza no registrada';
+$especieMascota = trim((string) ($mascotaActual['especie'] ?? '')) ?: 'Especie no registrada';
+$tamanoMascota = trim((string) ($mascotaActual['tamano'] ?? '')) ?: 'Tamaño no registrado';
+$ciudadMascota = trim((string) ($mascotaActual['ciudad_refugio'] ?? '')) ?: 'Ubicación no registrada';
+$refugioMascota = trim((string) ($mascotaActual['nombre_refugio'] ?? '')) ?: 'Refugio no registrado';
+$descripcionMascota = trim((string) ($mascotaActual['descripcion'] ?? '')) ?: 'El refugio todavía no ha agregado una descripción para esta mascota.';
+try {
+    $fechaIngresoMascota = !empty($mascotaActual['fecha_ingreso'])
+        ? (new DateTimeImmutable((string) $mascotaActual['fecha_ingreso']))->format('d/m/Y')
+        : 'No registrada';
+} catch (Throwable $error) {
+    error_log('MonPet información de mascota: fecha de ingreso inválida para mascota_id=' . (int) ($mascotaActual['mascota_id'] ?? 0));
+    $fechaIngresoMascota = 'No registrada';
+}
+$atributosMascota = $mascotaActual ? [
+    ['icono' => 'fa-ruler-vertical', 'nombre' => 'Altura registrada', 'valor' => $mascotaActual['altura'] !== null ? (string) $mascotaActual['altura'] . ' cm' : 'No registrada'],
+    ['icono' => 'fa-ruler-horizontal', 'nombre' => 'Longitud registrada', 'valor' => $mascotaActual['longitud'] !== null ? (string) $mascotaActual['longitud'] . ' cm' : 'No registrada'],
+    ['icono' => 'fa-palette', 'nombre' => 'Color', 'valor' => trim((string) ($mascotaActual['color'] ?? '')) ?: 'No registrado'],
+    ['icono' => 'fa-paw', 'nombre' => 'Pelaje', 'valor' => trim((string) ($mascotaActual['pelaje'] ?? '')) ?: 'No registrado'],
+    ['icono' => 'fa-ruler-combined', 'nombre' => 'Tamaño', 'valor' => $tamanoMascota],
+    ['icono' => 'fa-calendar-check', 'nombre' => 'Ingreso al refugio', 'valor' => $fechaIngresoMascota],
+] : [];
+$estadoFavoritoFicha = $mascotaActual
+    ? ($estadosFavoritosFicha[$mascotaActual['mascota_id']] ?? ['marcado' => false, 'cantidad' => 0])
+    : ['marcado' => false, 'cantidad' => 0];
+?>
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Información de mascota | MonPet</title>
+    <meta name="csrf-favoritos" content="<?= $escaparFicha($_SESSION['csrf_token_favoritos'] ?? '') ?>">
+    <title><?= $nombreMascota !== '' ? mascota_info_e($nombreMascota) . ' | Información de mascota | MonPet' : 'Ficha de mascota | MonPet' ?></title>
 
-    <link rel="stylesheet" href="../css/estilo_informacion_mascota.css">
+    <link rel="stylesheet" href="../css/estilo_informacion_mascota.css?v=20261128-menu-footer">
+    <link rel="stylesheet" href="../css/componentes_compartidos.css">
+    <link rel="stylesheet" href="../css/footer_compartido.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css"
         integrity="sha512-ApSLB1Pd3/bZN8fWB/RG9YhN/7bd9Hkf3AGaE2mPfebjrxagjuBtx2GcgdqIlJkUzwylBo61r9Xa9NmgBI0swA=="
         crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 
 <body>
-    <header class="barra-superior">
-        <div class="contenedor-barra">
-            <a href="../index.php" class="contenedor-logo">
-                <div class="icono-logo">
-                    <i class="fa-solid fa-paw"></i>
-                </div>
-
-                <div class="texto-logo">
-                    <h1>
-                        <span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span>
-                    </h1>
-
-                    <p class="slogan-banner">
-                        Amor que cambia vidas
-                        <i class="fa-solid fa-heart"></i>
-                    </p>
-                </div>
-            </a>
-
-    </header>
+    <header>
+    <div class="contenedor-logo">
+        <a href="../index.php" aria-label="Ir al inicio de MonPet">
+            <div class="icono-logo"><i class="fa-solid fa-paw" aria-hidden="true"></i></div>
+            <div class="texto-logo">
+                <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
+                <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart" aria-hidden="true"></i></p>
+            </div>
+        </a>
+    </div>
+    <?php
+        $monpetVisitanteAccionesComoBotones = true;
+        require __DIR__ . '/../includes/menu_horizontal.php';
+        unset($monpetVisitanteAccionesComoBotones);
+        ?>
+    <?php require __DIR__ . '/../includes/acciones_usuario.php'; ?>
+</header>
 
 
     <main class="contenedor">
+        <?php if (!$mascotaActual): ?>
+            <section class="encabezado-pagina">
+                <nav class="migas-pan" aria-label="Migas de pan"><a href="../index.php"><i class="fa-solid fa-house"></i> Inicio</a><i class="fa-solid fa-chevron-right separador-miga"></i><a href="../index.php#mascotas">Adopción</a></nav>
+                <div class="boton-volver"><a href="../index.php#mascotas" class="boton-borde"><i class="fa-solid fa-arrow-left"></i> Volver al catálogo</a></div>
+            </section>
+            <section class="caja-blanca estado-sin-mascota" role="<?= $errorConsultaFicha ? 'alert' : 'status' ?>">
+                <h1><?= $errorConsultaFicha ? 'No pudimos cargar la ficha' : 'Mascota no encontrada' ?></h1>
+                <p><?= $escaparFicha($mensajeFicha) ?></p>
+                <a class="boton-morado" href="../index.php#mascotas">Ver mascotas disponibles</a>
+            </section>
+        <?php else: ?>
         <section class="encabezado-pagina">
 
             <nav class="migas-pan" aria-label="Migas de pan">
@@ -46,7 +256,7 @@
 
                 <i class="fa-solid fa-chevron-right separador-miga"></i>
 
-                <a href="../paginas/catalogo_mascotas.php">Adopción</a>
+                <a href="../index.php#mascotas">Adopción</a>
 
                 <i class="fa-solid fa-chevron-right separador-miga"></i>
 
@@ -54,7 +264,7 @@
             </nav>
 
             <div class="boton-volver">
-                <a href="../paginas/catalogo_mascotas.php" class="boton-borde">
+                <a href="../index.php#mascotas" class="boton-borde">
                     <i class="fa-solid fa-arrow-left"></i>
                     Volver a la lista
                 </a>
@@ -70,50 +280,22 @@
 
                     <div class="foto-principal">
 
-                        <span class="etiqueta-estado">
+                        <span class="etiqueta-estado<?= $puedeSolicitar ? '' : ' estado-no-disponible' ?>">
                             <i class="fa-solid fa-circle"></i>
-                            Disponible
+                            <?= mascota_info_e($estadoMascota) ?>
                         </span>
 
-                        <button class="boton-favorito" type="button" aria-label="Agregar mascota a favoritos">
-                            <i class="fa-regular fa-heart"></i>
+                        <button class="boton-favorito" type="button" data-favorito-mascota data-mascota-id="<?= (int) $mascotaActual['mascota_id'] ?>" data-marcado="<?= $estadoFavoritoFicha['marcado'] ? '1' : '0' ?>" data-cantidad="<?= (int) $estadoFavoritoFicha['cantidad'] ?>" data-autenticado="<?= $documentoUsuarioFicha !== '' ? '1' : '0' ?>" aria-pressed="<?= $estadoFavoritoFicha['marcado'] ? 'true' : 'false' ?>" aria-label="Agregar <?= mascota_info_e($nombreMascota) ?> a favoritos">
+                            <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                            <span data-conteo-favorito><?= (int) $estadoFavoritoFicha['cantidad'] ?></span>
                         </button>
 
-                        <!-- PHP: foto principal -->
-                        <img src="../img/principal.jpg" alt="Coffe">
-
-                        <!-- Controles de galería -->
-                        <button class="boton-galeria boton-galeria-anterior" type="button" aria-label="Foto anterior">
-                            <i class="fa-solid fa-chevron-left"></i>
-                        </button>
-
-                        <button class="boton-galeria boton-galeria-siguiente" type="button" aria-label="Foto siguiente">
-                            <i class="fa-solid fa-chevron-right"></i>
-                        </button>
+                        <?php if ($fotoMascota): ?><img src="<?= mascota_info_e($fotoMascota) ?>" alt="Foto de <?= mascota_info_e($nombreMascota) ?>"><?php else: ?><div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
                     </div>
 
                     <div class="miniaturas">
-
-                        <!-- PHP: galería de imágenes -->
-                        <button class="miniatura activa" type="button">
-                            <img src="../img/2.png" alt="Coffe - foto 1">
-                        </button>
-
-                        <button class="miniatura" type="button">
-                            <img src="../img/3.jpg" alt="Coffe - foto 2">
-                        </button>
-
-                        <button class="miniatura" type="button">
-                            <img src="../img/5.jpg" alt="Coffe - foto 3">
-                        </button>
-
-                        <button class="miniatura" type="button">
-                            <img src="../img/principal.jpg" alt="Coffe - foto 4">
-                        </button>
-
-                        <button class="thumb-mas" type="button">
-                            <i class="fa-regular fa-images"></i>
-                            <span>+3</span>
+                        <button class="miniatura activa" type="button" aria-label="Foto de <?= mascota_info_e($nombreMascota) ?>">
+                            <?php if ($fotoMascota): ?><img src="<?= mascota_info_e($fotoMascota) ?>" alt="Foto de <?= mascota_info_e($nombreMascota) ?>"><?php else: ?><div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
                         </button>
                     </div>
                 </div>
@@ -121,92 +303,18 @@
                 <div class="caja-blanca info-salud">
 
                     <div class="titulo-seccion-caja">
-                        <h3>Información adicional</h3>
+                        <h3>Datos registrados</h3>
                     </div>
-
-                    <!-- PHP: evaluar Sí/No desde BD -->
                     <div class="rejilla-salud">
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-scissors"></i>
+                        <?php foreach ($atributosMascota as $atributo): ?>
+                            <div class="item-salud">
+                                <div class="icono-item-salud"><i class="fa-solid <?= mascota_info_e($atributo['icono']) ?>" aria-hidden="true"></i></div>
+                                <div class="contenido-item-salud">
+                                    <span><?= mascota_info_e($atributo['nombre']) ?></span>
+                                    <strong><?= mascota_info_e($atributo['valor']) ?></strong>
+                                </div>
                             </div>
-                            <div class="contenido-item-salud">
-                                <span>Esterilizado(a)</span>
-                                <strong>Sí</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-syringe"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Vacunas al día</span>
-                                <strong>Sí</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-pills"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Desparasitado(a)</span>
-                                <strong>Sí</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-child"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Convive con niños</span>
-                                <strong>Sí</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-dog"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Convive con perros</span>
-                                <strong>Sí</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-cat"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Convive con gatos</span>
-                                <strong>No</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-person-running"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Nivel de actividad</span>
-                                <strong>Moderado</strong>
-                            </div>
-                        </div>
-
-                        <div class="item-salud">
-                            <div class="icono-item-salud">
-                                <i class="fa-solid fa-face-smile"></i>
-                            </div>
-                            <div class="contenido-item-salud">
-                                <span>Carácter</span>
-                                <strong>Cariñoso y tranquilo</strong>
-                            </div>
-                        </div>
-
+                        <?php endforeach; ?>
                     </div>
                 </div>
 
@@ -224,33 +332,30 @@
 
                             <!-- PHP: nombre -->
                             <h1>
-                                Coffe
-                                <span class="check-verificado" aria-label="Mascota verificada">
-                                    <i class="fa-solid fa-circle-check"></i>
-                                </span>
+                                <?= mascota_info_e($nombreMascota) ?>
                             </h1>
 
                             <!-- PHP: género, edad, tamaño -->
                             <div class="subtitulo">
                                 <span>
                                     <i class="fa-solid fa-location-dot"></i>
-                                    Macho
+                                    <?= mascota_info_e($especieMascota) ?>
                                 </span>
                                 <span class="separador-dato">•</span>
                                 <span>
                                     <i class="fa-regular fa-calendar"></i>
-                                    3 meses
+                                    <?= mascota_info_e($edadMascota) ?>
                                 </span>
                                 <span class="separador-dato">•</span>
                                 <span>
                                     <i class="fa-solid fa-ruler-vertical"></i>
-                                    Pequeño
+                                    <?= mascota_info_e($tamanoMascota) ?>
                                 </span>
                             </div>
 
                         </div>
 
-                        <button class="btn-compartir" type="button">
+                        <button class="btn-compartir" type="button" id="compartir-mascota">
                             <i class="fa-solid fa-share-nodes"></i>
                             Compartir
                         </button>
@@ -268,7 +373,7 @@
                             <div class="contenido-dato">
                                 <small>Raza</small>
                                 <!-- PHP: raza -->
-                                <strong>Salchicha</strong>
+                                <strong><?= mascota_info_e($razaMascota) ?></strong>
                             </div>
                         </div>
 
@@ -279,8 +384,8 @@
                             <div class="contenido-dato">
                                 <small>Tamaño</small>
                                 <!-- PHP: tamaño / peso -->
-                                <strong>Pequeño</strong>
-                                <span>15 - 20 kg</span>
+                                <strong><?= mascota_info_e($tamanoMascota) ?></strong>
+                                <span>Color: <?= mascota_info_e($mascotaActual['color'] ?? 'No registrado') ?></span>
                             </div>
                         </div>
 
@@ -291,8 +396,8 @@
                             <div class="contenido-dato">
                                 <small>Edad</small>
                                 <!-- PHP: edad -->
-                                <strong>3 meses</strong>
-                                <span>(10/04/26)</span>
+                                <strong><?= mascota_info_e($edadMascota) ?></strong>
+                                <span><?= $mascotaActual['fecha_nacimiento'] ? 'Nacimiento: ' . mascota_info_e((new DateTimeImmutable((string) $mascotaActual['fecha_nacimiento']))->format('d/m/Y')) : 'Nacimiento no registrado' ?></span>
                             </div>
                         </div>
 
@@ -303,8 +408,8 @@
                             <div class="contenido-dato">
                                 <small>Ubicación</small>
                                 <!-- PHP: ciudad -->
-                                <strong>Bogotá,</strong>
-                                <span>Cundinamarca</span>
+                                <strong><?= mascota_info_e($ciudadMascota) ?></strong>
+                                <span><?= mascota_info_e($refugioMascota) ?></span>
                             </div>
                         </div>
 
@@ -324,10 +429,7 @@
 
                             <!-- PHP: descripción de la BD -->
                             <p>
-                                Coffe es un buscador de mimos cariñoso, un dormilón profesional
-                                que ama las siestas largas y un compañero alegre que menea la
-                                colita al verte. Es curioso pero tranquilo, disfruta los paseos
-                                cortos y busca un hogar amoroso...
+                                <?= nl2br(mascota_info_e($descripcionMascota)) ?>
                             </p>
 
 
@@ -339,33 +441,33 @@
 
                             <h4>
                                 <i class="fa-regular fa-heart"></i>
-                                ¿Por qué adoptar a Coffe?
+                                ¿Por qué adoptar a <?= mascota_info_e($nombreMascota) ?>?
                             </h4>
 
                             <ul>
                                 <li>
                                     <i class="fa-solid fa-check"></i>
-                                    <span>Es muy cariñoso y obediente</span>
+                                    <span>Su ficha está disponible para que conozcas su información registrada</span>
                                 </li>
 
                                 <li>
                                     <i class="fa-solid fa-check"></i>
-                                    <span>Convive bien con niños y perros</span>
+                                    <span>El refugio podrá resolver tus dudas durante el proceso</span>
                                 </li>
 
                                 <li>
                                     <i class="fa-solid fa-check"></i>
-                                    <span>Está esterilizado y vacunado</span>
+                                    <span>La solicitud permite iniciar una evaluación responsable</span>
                                 </li>
 
                                 <li>
                                     <i class="fa-solid fa-check"></i>
-                                    <span>Merece una segunda oportunidad</span>
+                                    <span>Podrás compartir información sobre el hogar que le ofrecerías</span>
                                 </li>
 
                                 <li>
                                     <i class="fa-solid fa-check"></i>
-                                    <span>Dará amor incondicional</span>
+                                    <span>Su disponibilidad puede cambiar mientras se revisan solicitudes</span>
                                 </li>
                             </ul>
 
@@ -378,19 +480,22 @@
                         <h2>¿Listo para cambiar su vida?</h2>
 
                         <p>
-                            Coffe está esperando a su familia ideal. Completa el formulario
+                            <?= mascota_info_e($nombreMascota) ?> está esperando a una familia. Completa el formulario
                             de adopción y nuestro equipo se pondrá en contacto contigo.
                         </p>
 
                         <div class="botones-adopcion">
 
-                            <!-- PHP: id por URL -->
-                            <a href="#" class="boton-morado">
-                                <i class="fa-solid fa-user-plus"></i>
-                                Solicitar adopción
-                            </a>
+                            <?php if ($puedeSolicitar): ?>
+                                <a href="solicitud_adopcion.php?mascota_id=<?= (int) $mascotaActual['mascota_id'] ?>" class="boton-morado">
+                                    <i class="fa-solid fa-user-plus"></i>
+                                    Solicitar adopción
+                                </a>
+                            <?php else: ?>
+                                <span class="boton-morado boton-no-disponible" aria-disabled="true">Esta mascota no está disponible</span>
+                            <?php endif; ?>
 
-                            <a href="#" class="boton-borde">
+                            <a href="no_disponible.php?seccion=contacto" class="boton-borde">
                                 <i class="fa-regular fa-comment"></i>
                                 Tengo dudas
                             </a>
@@ -410,291 +515,64 @@
         </section>
 
         <section class="recomendados">
-
             <div class="encabezado-recomendados">
-
                 <div class="huella">
-                    <div class="icono">
-                        <i class="fa-regular fa-heart"></i>
-                    </div>
-
+                    <div class="icono"><i class="fa-regular fa-heart" aria-hidden="true"></i></div>
                     <h2>Otras mascotas que te pueden interesar</h2>
                 </div>
-
-                <a href="../paginas/catalogo_mascotas.php" class="ver-todas">
-                    Ver todas
-                    <i class="fa-solid fa-arrow-right"></i>
-                </a>
-
+                <a href="../index.php#mascotas" class="ver-todas">Ver todas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
             </div>
-
-
             <div class="contenedor-carrusel-recomendados">
-
-                <button class="flecha-recomendados flecha-izquierda" type="button" aria-label="Mascotas anteriores">
-                    <i class="fa-solid fa-chevron-left"></i>
-                </button>
-
                 <div class="rejilla-tarjetas">
-
-                    <!-- PHP: foreach otras mascotas -->
-
-                    <!-- TARJETA 1 -->
-                    <article class="tarjeta">
-
-                        <div class="foto-tarjeta">
-
-                            <button class="boton-favorito-sm" type="button" aria-label="Agregar Nube a favoritos">
-                                <i class="fa-regular fa-heart"></i>
-                            </button>
-
-                            <img src="../img/gato1.jpg" alt="Nube">
-
-                        </div>
-
-                        <div class="cuerpo-tarjeta">
-
-                            <h3>Nube</h3>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-venus"></i>
-                                Hembra
-                                <span>•</span>
-                                1 año
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-location-dot"></i>
-                                Medellín, Colombia
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-paw"></i>
-                                Pequeño
-                            </p>
-
-                        </div>
-                    </article>
-
-
-                    <!-- TARJETA 2 -->
-                    <article class="tarjeta">
-
-                        <div class="foto-tarjeta">
-
-                            <button class="boton-favorito-sm" type="button" aria-label="Agregar Brisa a favoritos">
-                                <i class="fa-regular fa-heart"></i>
-                            </button>
-
-                            <img src="../img/perrito1.jpg" alt="Brisa">
-
-                        </div>
-
-                        <div class="cuerpo-tarjeta">
-
-                            <h3>Brisa</h3>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-venus"></i>
-                                Hembra
-                                <span>•</span>
-                                2 años
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-location-dot"></i>
-                                Cali, Colombia
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-paw"></i>
-                                Grande
-                            </p>
-
-                        </div>
-                    </article>
-
-
-                    <!-- TARJETA 3 -->
-                    <article class="tarjeta">
-
-                        <div class="foto-tarjeta">
-
-                            <button class="boton-favorito-sm" type="button" aria-label="Agregar Oreo a favoritos">
-                                <i class="fa-regular fa-heart"></i>
-                            </button>
-
-                            <img src="../img/gato3.jpg" alt="Oreo">
-
-                        </div>
-
-                        <div class="cuerpo-tarjeta">
-
-                            <h3>Oreo</h3>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-mars"></i>
-                                Macho
-                                <span>•</span>
-                                2 años
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-location-dot"></i>
-                                Barranquilla, Colombia
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-paw"></i>
-                                Mediano
-                            </p>
-
-                        </div>
-                    </article>
-
-
-                    <!-- TARJETA 4 -->
-                    <article class="tarjeta">
-
-                        <div class="foto-tarjeta">
-
-                            <button class="boton-favorito-sm" type="button" aria-label="Agregar Canela a favoritos">
-                                <i class="fa-regular fa-heart"></i>
-                            </button>
-
-                            <img src="../img/canela.jpg" alt="Canela">
-
-                        </div>
-
-                        <div class="cuerpo-tarjeta">
-
-                            <h3>Canela</h3>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-venus"></i>
-                                Hembra
-                                <span>•</span>
-                                1 año
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-location-dot"></i>
-                                Bogotá, Colombia
-                            </p>
-
-                            <p class="dato-tarjeta">
-                                <i class="fa-solid fa-paw"></i>
-                                Mediano
-                            </p>
-
-                        </div>
-                    </article>
-
+                    <?php if (!$recomendaciones): ?>
+                        <p class="sin-recomendaciones" role="status"><?= $errorConsultaRecomendaciones ? 'No se pudieron cargar otras mascotas en este momento.' : 'No hay otras mascotas disponibles en este momento.' ?></p>
+                    <?php else: ?>
+                        <?php foreach ($recomendaciones as $recomendacion): ?>
+                            <?php
+                                $idRecomendacion = (int) $recomendacion['mascota_id'];
+                                $nombreRecomendacion = trim((string) $recomendacion['nombre']);
+                                $estadoFavoritoRecomendacion = $estadosFavoritosFicha[$idRecomendacion] ?? ['marcado' => false, 'cantidad' => 0];
+                                $fotoRecomendacion = monpetUrlFotoMascota((string) ($recomendacion['foto'] ?? ''), '../');
+                                $especieRecomendacion = trim((string) ($recomendacion['especie'] ?? '')) ?: 'Especie no registrada';
+                                $razaRecomendacion = trim((string) ($recomendacion['raza'] ?? '')) ?: 'Raza no registrada';
+                                $tamanoRecomendacion = trim((string) ($recomendacion['tamano'] ?? '')) ?: 'Tamaño no registrado';
+                                $ciudadRecomendacion = trim((string) ($recomendacion['ciudad_refugio'] ?? '')) ?: 'Ubicación no registrada';
+                            ?>
+                            <article class="tarjeta" data-tarjeta-mascota>
+                                <div class="foto-tarjeta">
+                                    <a href="informacion_mascota.php?id=<?= $idRecomendacion ?>" aria-label="Ver información de <?= mascota_info_e($nombreRecomendacion) ?>">
+                                        <?php if ($fotoRecomendacion): ?><img src="<?= mascota_info_e($fotoRecomendacion) ?>" alt="Foto de <?= mascota_info_e($nombreRecomendacion) ?>"><?php else: ?><div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
+                                    </a>
+                                    <button class="boton-favorito-sm" type="button" data-favorito-mascota data-mascota-id="<?= $idRecomendacion ?>" data-marcado="<?= $estadoFavoritoRecomendacion['marcado'] ? '1' : '0' ?>" data-cantidad="<?= (int) $estadoFavoritoRecomendacion['cantidad'] ?>" data-autenticado="<?= $documentoUsuarioFicha !== '' ? '1' : '0' ?>" aria-pressed="<?= $estadoFavoritoRecomendacion['marcado'] ? 'true' : 'false' ?>" aria-label="Agregar <?= mascota_info_e($nombreRecomendacion) ?> a favoritos"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
+                                </div>
+                                <div class="cuerpo-tarjeta">
+                                    <h3><a href="informacion_mascota.php?id=<?= $idRecomendacion ?>"><?= mascota_info_e($nombreRecomendacion) ?></a></h3>
+                                    <p class="dato-tarjeta"><i class="fa-solid fa-paw" aria-hidden="true"></i><?= mascota_info_e($especieRecomendacion) ?><span>•</span><?= mascota_info_e(monpetEdadMascota($recomendacion['fecha_nacimiento'] ?? null)) ?></p>
+                                    <p class="dato-tarjeta"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><?= mascota_info_e($ciudadRecomendacion) ?></p>
+                                    <p class="dato-tarjeta"><i class="fa-solid fa-ruler-combined" aria-hidden="true"></i><?= mascota_info_e($razaRecomendacion) ?> · <?= mascota_info_e($tamanoRecomendacion) ?></p>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
-
-                <button class="flecha-recomendados flecha-derecha" type="button" aria-label="Siguientes mascotas">
-                    <i class="fa-solid fa-chevron-right"></i>
-                </button>
-
             </div>
         </section>
 
-    </main>
-    <footer class="footer">
-
-        <div class="footer-onda">
-            <img src="../img/fondo_onda_2.png" alt="fondo_footer">
+            <?php endif; ?>
+</main>
+    <footer class="footer-legal-minimo" aria-label="Información legal de MonPet">
+        <div class="footer-legal-minimo__contenedor">
+            <p>© <?= date('Y') ?> MonPet. Todos los derechos reservados.</p>
+            <nav class="footer-legal-minimo__enlaces" aria-label="Enlaces legales">
+                <a href="no_disponible.php?seccion=terminos">Términos y condiciones</a>
+                <a href="no_disponible.php?seccion=privacidad">Política de privacidad</a>
+                <a href="no_disponible.php?seccion=aviso-legal">Aviso legal</a>
+            </nav>
         </div>
-
-        <div class="footer-contenedor">
-
-            <div class="footer-logo">
-                <div class="icono-logo2">
-                    <i class="fa-solid fa-paw"></i>
-                </div>
-                <div class="footer-informacion">
-                    <h2>MonPet</h2>
-                    <p>
-                        Conectamos corazones para que cada <br>mascota
-                        encuentre un hogar lleno<br>de amor y cuidado.
-                    </p>
-
-                    <div class="footer-redes">
-                        <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
-                        <a href="#"><i class="fa-brands fa-instagram"></i></a>
-                        <a href="#"><i class="fa-brands fa-tiktok"></i></a>
-                        <a href="#"><i class="fa-brands fa-youtube"></i></a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="footer-enlaces">
-                <h3>Enlaces rápidos</h3>
-
-                <ul>
-                    <li><a href="../index.php">Inicio</a></li>
-                    <li><a href="../paginas/adopcion.php">Adopción</a></li>
-                    <li><a href="../paginas/reportes_comunidad.php">Reportes</a></li>
-                    <li><a href="../paginas/Refugios.php">Refugios</a></li>
-                    <li><a href="../paginas/Nosotros.php">Nosotros</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-ayuda">
-                <h3>Ayuda</h3>
-
-                <ul>
-                    <li><a href="../paginas/preguntas_frecuentes.php">Preguntas frecuentes</a></li>
-                    <li><a href="../paginas/como_adoptar.php">Cómo adoptar</a></li>
-                    <li><a href="../paginas/consejos_cuidado.php">Consejos de cuidado</a></li>
-                    <li><a href="../paginas/contáctanos.php">Contáctanos</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-legal">
-                <h3>Información legal</h3>
-
-                <ul>
-                    <li><a href="#">Términos y condiciones</a></li>
-                    <li><a href="#">Política de privacidad</a></li>
-                    <li><a href="#">Aviso legal</a></li>
-                </ul>
-            </div>
-
-            <div class="footer-contacto">
-                <h3>Contacto</h3>
-
-                <ul>
-                    <li>
-                        <i class="fa-solid fa-location-dot"></i>
-                        Bogotá, Colombia
-                    </li>
-
-                    <li>
-                        <i class="fa-solid fa-envelope"></i>
-                        contacto@monpet.com
-                    </li>
-
-                    <li>
-                        <i class="fa-solid fa-phone"></i>
-                        +57 300 123 4567
-                    </li>
-
-                    <li>
-                        <i class="fa-regular fa-clock"></i>
-                        Lun - Vie: 8:00 a.m. - 6:00 p.m.
-                    </li>
-                </ul>
-            </div>
-
-        </div>
-
-        <div class="footer-inferior">
-            <p>© 2026 MonPet. Todos los derechos reservados.</p>
-        </div>
-
     </footer>
 
+    <script src="../js/favoritos_mascotas.js" defer></script>
+    <script src="../js/informacion_mascota.js" defer></script>
 </body>
 
 </html>
