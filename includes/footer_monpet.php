@@ -40,8 +40,8 @@ $monpetEscaparFooter = static fn($valor): string => htmlspecialchars((string) $v
                 <li><a href="<?= $monpetEscaparFooter($monpetFooterRaiz . 'index.php') ?>">Inicio</a></li>
                 <li><a href="<?= $monpetEscaparFooter($monpetFooterRaiz . 'index.php#mascotas') ?>">Adopción</a></li>
                 <li><a href="<?= $monpetEscaparFooter($monpetFooterPaginas . 'reportes_comunidad.php') ?>">Reportes</a></li>
-                <li><a href="<?= $monpetEscaparFooter($monpetFooterPaginas . 'no_disponible.php?seccion=refugios') ?>">Refugios</a></li>
-                <li><a href="<?= $monpetEscaparFooter($monpetFooterPaginas . 'no_disponible.php?seccion=nosotros') ?>">Nosotros</a></li>
+                <li><a href="<?= $monpetEscaparFooter($monpetFooterPaginas . 'refugios.php') ?>">Refugios</a></li>
+                <li><a href="<?= $monpetEscaparFooter($monpetFooterPaginas . 'nosotros.php') ?>">Nosotros</a></li>
             </ul>
         </div>
 

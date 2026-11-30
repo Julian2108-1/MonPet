@@ -22,11 +22,11 @@ $monpetMostrarEnlacesVisitante = !$monpetTieneSesion
     && !$monpetVisitanteAccionesComoBotones;
 $monpetMenuItems = [
     ['Inicio', $monpetHrefInicio],
-    ['Adopción', $monpetHrefInicio . '#mascotas'],
+    ['Adopción', $monpetPrefijoPaginas . 'catalogo_mascotas.php'],
     ['Reportes', $monpetPrefijoPaginas . 'reportes_comunidad.php'],
-    ['Refugios', $monpetPrefijoPaginas . 'no_disponible.php?seccion=refugios'],
-    ['Jornadas', $monpetPrefijoPaginas . 'no_disponible.php?seccion=jornadas'],
-    ['Nosotros', $monpetPrefijoPaginas . 'no_disponible.php?seccion=nosotros'],
+    ['Refugios', $monpetPrefijoPaginas . 'refugios.php'],
+    ['Jornadas', $monpetPrefijoPaginas . 'jornadas.php'],
+    ['Nosotros', $monpetPrefijoPaginas . 'nosotros.php'],
     ['Consejos de cuidado', $monpetPrefijoPaginas . 'consejos_cuidado.php'],
 ];
 ?>

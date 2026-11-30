@@ -50,13 +50,6 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
 
     <?php if ($monpetTieneSesionPagina): ?>
         <div class="acciones-usuario">
-            <button class="boton-notificaciones" type="button" aria-label="Notificaciones">
-                <i class="fa-solid fa-bell" aria-hidden="true"></i>
-            </button>
-            <button class="boton-mensajes" type="button" aria-label="Mensajes">
-                <i class="fa-regular fa-bell" aria-hidden="true"></i>
-                <span class="contador-alertas">2</span>
-            </button>
             <a class="perfil-usuario" href="configuracion.php" aria-label="Abrir mi cuenta">
                 <span class="foto-usuario foto-iniciales"><?= $monpetEscaparPerfil($monpetInicialPerfil) ?></span>
                 <span class="info-usuario">
