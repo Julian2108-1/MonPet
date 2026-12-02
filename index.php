@@ -221,7 +221,6 @@ $escaparPortada = static fn($valor): string => htmlspecialchars((string) ($valor
                     <?php endif; ?>
                     <button class="favorito" type="button" data-favorito-mascota data-mascota-id="<?= $idMascotaPortada ?>" data-marcado="<?= $estadoFavoritoPortada['marcado'] ? '1' : '0' ?>" data-cantidad="<?= (int) $estadoFavoritoPortada['cantidad'] ?>" data-autenticado="<?= $documentoUsuarioPortada !== '' ? '1' : '0' ?>" aria-pressed="<?= $estadoFavoritoPortada['marcado'] ? 'true' : 'false' ?>">
                         <i class="<?= $estadoFavoritoPortada['marcado'] ? 'fa-solid' : 'fa-regular' ?> fa-heart" aria-hidden="true"></i>
-                        <span data-conteo-favorito><?= (int) $estadoFavoritoPortada['cantidad'] ?></span>
                     </button>
                 </div>
                 <div class="datos-mascota">
@@ -242,7 +241,7 @@ $escaparPortada = static fn($valor): string => htmlspecialchars((string) ($valor
         </section>
     </main>
 <?php require __DIR__ . "/includes/footer_monpet.php"; ?>
-<script src="js/adopciones.js"></script>
+<script src="js/adopciones.js?v=20261130-ficha"></script>
 <script src="js/favoritos_mascotas.js"></script>
 </body>
 </html>

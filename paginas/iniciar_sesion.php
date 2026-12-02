@@ -1,3 +1,11 @@
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+  session_start();
+}
+$tokenInicioSesion = $_SESSION['csrf_inicio_sesion'] ??= bin2hex(random_bytes(32));
+$mensajeInicioSesion = (string) ($_SESSION['flash_inicio_sesion'] ?? '');
+unset($_SESSION['flash_inicio_sesion']);
+?>
 <!DOCTYPE html>
 <html lang="es">
 
@@ -63,6 +71,10 @@
             <p>Ingresa tus datos para continuar</p>
           </div>
           <form action="../admin/Iniciar_sesion/iniciar_sesion.php" method="POST" id="form-crear" class="formulario-inicio">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($tokenInicioSesion, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" />
+            <?php if ($mensajeInicioSesion !== ''): ?>
+              <p role="alert"><?= htmlspecialchars($mensajeInicioSesion, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
+            <?php endif; ?>
 
             <div class="insertar">
               <label for="email">Correo electronico</label>
@@ -85,7 +97,7 @@
 
             <div class="opciones-formulario">
               <label class="recordarme">
-                <input type="checkbox" id="recordar" />
+                <input type="checkbox" id="recordar" disabled title="La opción para recordar sesiones no está implementada." />
                 <span class="custom-checkbox"></span>
                 Recordarme
               </label>
@@ -99,8 +111,8 @@
             <span>o continua con</span>
           </div>
           <div class="red-social">
-            <a href="" class="boton-red"><i class="fa-brands fa-google"></i>Google</a>
-            <a href="" class="boton-red"><i class="fa-brands fa-facebook-f facebook-icono"></i>Facebook</a>
+            <a href="no_disponible.php?seccion=autenticacion-social" class="boton-red"><i class="fa-brands fa-google"></i>Google</a>
+            <a href="no_disponible.php?seccion=autenticacion-social" class="boton-red"><i class="fa-brands fa-facebook-f facebook-icono"></i>Facebook</a>
           </div>
           <div class="pie-formulario">
             <span>¿No tienes una cuenta?</span>

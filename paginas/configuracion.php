@@ -361,7 +361,7 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                     <span>Inicio</span>
                 </a>
 
-                <a href="configuracion.php" class="elemento-navegacion-reportes">
+                <a href="perfil.php" class="elemento-navegacion-reportes">
                     <i class="fa-regular fa-user" aria-hidden="true"></i>
                     <span>Mi perfil</span>
                 </a>
@@ -381,7 +381,7 @@ $imagenAvatar = 'data:image/svg+xml;base64,' . base64_encode($svgAvatar);
                     <span>Mis reportes</span>
                 </a>
 
-                <a href="no_disponible.php?seccion=mensajes" class="elemento-navegacion-reportes">
+                <a href="notificaciones_usuarios.php" class="elemento-navegacion-reportes">
                     <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
                     <span>Mensajes</span>
                 </a>

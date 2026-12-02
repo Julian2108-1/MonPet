@@ -13,7 +13,7 @@ $monpetMenuVerticalItems = [
     ['perfil', 'perfil.php', 'fa-regular fa-user', 'Mi perfil'],
     ['favoritos', 'favoritos.php', 'fa-regular fa-star', 'Mis favoritos'],
     ['solicitudes', 'solicitudes.php', 'fa-regular fa-file-lines', 'Mis solicitudes'],
-    ['reportes', 'reportes_comunidad.php', 'fa-regular fa-flag', 'Mis reportes'],
+    ['reportes', 'perfil_usuario_reportes.php', 'fa-regular fa-flag', 'Mis reportes'],
     ['mensajes', 'no_disponible.php?seccion=mensajes', 'fa-regular fa-comment-dots', 'Mensajes'],
     ['configuracion', 'configuracion.php', 'fa-solid fa-gear', 'Configuración'],
 ];

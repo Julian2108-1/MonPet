@@ -71,10 +71,25 @@ document.addEventListener('DOMContentLoaded', () => {
         tarjeta.dataset.especie = especie;
         tarjeta.dataset.ciudad = detalles[0] || '';
         tarjeta.dataset.tamano = detalles[2] || '';
-        tarjeta.addEventListener('click', (evento) => {
-            if (evento.target.closest('[data-favorito-mascota]')) return;
-            if (tarjeta.dataset.mascotaUrl) window.location.href = tarjeta.dataset.mascotaUrl;
-        });
+        tarjeta.setAttribute('role', 'link');
+        tarjeta.setAttribute('tabindex', '0');
+        tarjeta.setAttribute('aria-label', `Ver información de ${nombre.trim() || 'esta mascota'}`);
+    });
+
+    // Navegación delegada: funciona aunque la tarjeta tenga imágenes o elementos internos.
+    // El botón de favoritos conserva su propia acción y nunca abre la ficha.
+    galeria.addEventListener('click', (evento) => {
+        const tarjeta = evento.target.closest('.ficha-mascota[data-mascota-url]');
+        if (!tarjeta || !galeria.contains(tarjeta)) return;
+        if (evento.target.closest('button, a, [data-favorito-mascota]')) return;
+        window.location.assign(tarjeta.dataset.mascotaUrl);
+    });
+
+    galeria.addEventListener('keydown', (evento) => {
+        const tarjeta = evento.target.closest('.ficha-mascota[data-mascota-url]');
+        if (!tarjeta || evento.target !== tarjeta || !['Enter', ' '].includes(evento.key)) return;
+        evento.preventDefault();
+        window.location.assign(tarjeta.dataset.mascotaUrl);
     });
 
     /*

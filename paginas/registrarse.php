@@ -1,9 +1,15 @@
 <?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
 require_once("../db/conexion.php");
 $tipos = mysqli_query(
     $conexion,
     "SELECT * FROM tipo_documento"
 );
+$tokenRegistro = $_SESSION['csrf_registro'] ??= bin2hex(random_bytes(32));
+$mensajeRegistro = (string) ($_SESSION['flash_registro'] ?? '');
+unset($_SESSION['flash_registro']);
 
 
 ?>
@@ -120,6 +126,10 @@ $tipos = mysqli_query(
 
             <form action="../admin/Crear_cuenta/registrar_usuario.php" method="POST" id="form-crear"
                 class="formulario-registro">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($tokenRegistro, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                <?php if ($mensajeRegistro !== ''): ?>
+                    <p role="alert"><?= htmlspecialchars($mensajeRegistro, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
+                <?php endif; ?>
 
                 <!-- =========================
                     PASO 1 - INFORMACIÓN PERSONAL
@@ -132,7 +142,7 @@ $tipos = mysqli_query(
                             <label>Nombre(s)</label>
                             <div class="icono-input">
                                 <i class="fa-regular fa-user"></i>
-                                <input type="text" name="nombre" id="nombre" placeholder="Ingresa tu nombre">
+                                <input type="text" name="nombre" id="nombre" placeholder="Ingresa tu nombre" maxlength="100" required>
                             </div>
                         </div>
 
@@ -140,7 +150,7 @@ $tipos = mysqli_query(
                             <label>Apellidos</label>
                             <div class="icono-input">
                                 <i class="fa-regular fa-user"></i>
-                                <input type="text" name="apellido" id="apellido" placeholder="Ingresa tus apellidos">
+                                <input type="text" name="apellido" id="apellido" placeholder="Ingresa tus apellidos" maxlength="100" required>
                             </div>
                         </div>
 
@@ -157,16 +167,17 @@ $tipos = mysqli_query(
 
                                 <i class="fa-regular fa-id-card"></i>
 
-                                <select name="tipo_documento" id="tipo_documento">
+                                <select name="tipo_documento" id="tipo_documento" required>
 
                                     <option value="">Seleccione...</option>
 
                                     <?php while ($fila = mysqli_fetch_assoc($tipos)) { ?>
 
-                                        <option value="<?php echo $fila["tipo_documento_id"]; ?>">
-                                            <?php echo $fila["nombre"]; ?>
+                                        <option value="<?= (int) $fila['tipo_documento_id'] ?>">
+                                            <?= htmlspecialchars((string) $fila['nombre'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
                                         </option>
 
+                                        
                                     <?php } ?>
 
                                 </select>
@@ -204,7 +215,7 @@ $tipos = mysqli_query(
 
                                 <i class="fa-regular fa-calendar-days"></i>
 
-                                <input type="date" name="fecha_nacimiento" id="fecha_nacimiento">
+                                <input type="date" name="fecha_nacimiento" id="fecha_nacimiento" required>
 
                             </div>
 
@@ -219,7 +230,7 @@ $tipos = mysqli_query(
 
                                 <i class="fa-solid fa-venus-mars"></i>
 
-                                <select name="genero" id="genero">
+                                <select name="genero" id="genero" required>
 
                                     <option value="">Seleccionar</option>
                                     <option value="Masculino">Masculino</option>
@@ -252,7 +263,7 @@ $tipos = mysqli_query(
 
                                 <i class="fa-regular fa-envelope"></i>
 
-                                <input type="email" name="correo" id="correo" placeholder="ejemplo@correo.com">
+                                <input type="email" name="correo" id="correo" placeholder="ejemplo@correo.com" maxlength="150" required>
 
                             </div>
 

@@ -17,6 +17,29 @@ if ($monpetNombrePerfil !== 'Mi cuenta') {
         : strtoupper($monpetLetraPerfil);
 }
 $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+require_once __DIR__ . '/../db/conexion.php';
+require_once __DIR__ . '/../includes/reportes_datos.php';
+require_once __DIR__ . '/../includes/mascotas_vista.php';
+$documentoActualReporte = trim((string) ($_SESSION['documento_usuario'] ?? ''));
+$reportesComunidad = [];
+$errorReportesComunidad = false;
+try {
+    $reportesComunidad = monpetCargarReportes($conexion, null, 100);
+} catch (Throwable $error) {
+    error_log('MonPet comunidad: ' . $error->getMessage());
+    $errorReportesComunidad = true;
+}
+$normalizarEstadoComunidad = static function ($estado): string {
+    $estado = strtolower(trim((string) $estado));
+    return strtr($estado, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+};
+$conteosEstadoComunidad = ['revision' => 0, 'proceso' => 0, 'resuelto' => 0, 'cerrado' => 0, 'pendiente' => 0];
+foreach ($reportesComunidad as $reporteComunidad) {
+    $estadoNormalizado = $normalizarEstadoComunidad($reporteComunidad['estado']);
+    foreach (array_keys($conteosEstadoComunidad) as $estadoClave) {
+        if (strpos($estadoNormalizado, $estadoClave) !== false) { $conteosEstadoComunidad[$estadoClave]++; break; }
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -149,34 +172,40 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
             <div class="panel-reportes">
                 <div class="barra-filtros-reportes">
                     <div class="filtros-estado-reportes">
-                        <button class="filtro-reporte activo">
+                        <button type="button" class="filtro-reporte activo" data-filtro-estado="">
                             <i class="fa-regular fa-file-lines"></i>
                             Todos
-                            <span>6</span>
+                            <span><?= count($reportesComunidad) ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="pendiente">
+                            <i class="fa-solid fa-circle indicador-revision"></i>
+                            Pendientes
+                            <span><?= (int) $conteosEstadoComunidad['pendiente'] ?></span>
+                        </button>
+
+                        <button type="button" class="filtro-reporte" data-filtro-estado="revision">
                             <i class="fa-solid fa-circle indicador-revision"></i>
                             En revisión
-                            <span>2</span>
+                            <span><?= (int) $conteosEstadoComunidad['revision'] ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="proceso">
                             <i class="fa-solid fa-circle indicador-proceso"></i>
                             En proceso
-                            <span>2</span>
+                            <span><?= (int) $conteosEstadoComunidad['proceso'] ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="resuelto">
                             <i class="fa-solid fa-circle indicador-resuelto"></i>
                             Resueltos
-                            <span>1</span>
+                            <span><?= (int) $conteosEstadoComunidad['resuelto'] ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="cerrado">
                             <i class="fa-solid fa-circle indicador-cerrado"></i>
                             Cerrados
-                            <span>1</span>
+                            <span><?= (int) $conteosEstadoComunidad['cerrado'] ?></span>
                         </button>
                     </div>
                 <div class="barra-busqueda">
@@ -185,129 +214,50 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
                         <input type="search" id="buscarReportes" placeholder="Buscar por ubicación, descripción...">
                     </label>
 
-                    <select class="ordenar-reportes" id="filtroTipo">
-                        <option>Mas Recientes</option>
-                        <option>Una Semana</option>
-                        <option>Un Mes</option>
-                        <option>Un Año</option>
-                    </select>
+                    <select class="ordenar-reportes" id="ordenarReportes" aria-label="Filtrar por fecha">
+  <option value="30">Últimos 30 días</option>
+  <option value="7">Últimos 7 días</option>
+  <option value="365">Último año</option>
+  <option value="0">Todas las fechas</option>
+</select>
                 </div>
 
                 <div class="lista-reportes" id="listaReportes">
-                    <article class="tarjeta-reporte" data-estado="proceso" data-tipo="mascota-perdida" data-ubicacion="Soacha">
-                        <img class="imagen-reporte" src="https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=500&q=80" alt="Perro perdido">
-                        <div class="informacion-reporte">
-                            <span class="etiqueta-reporte etiqueta-roja">MASCOTA PERDIDA</span>
-                            <h2>Perro perdido en Soacha</h2>
-                            <p>Se perdió cerca del Parque Principal de Soacha. Tiene collar azul.</p>
-                            <div class="datos-reporte">
-                                <span>⌖ Parque Principal, Soacha</span>
-                                <span>▣ 25 de julio de 2026 · 04:45 p. m.</span>
-                            </div>
-                        </div>
-                        <div class="acciones-reporte">
-                            <span class="estado-reporte estado-proceso">En proceso</span>
-                            <button type="button" class="boton-detalles" data-reporte="1">Ver detalles</button>
-                        </div>
-                    </article>
-
-                    <article class="tarjeta-reporte" data-estado="revision" data-tipo="posible-maltrato" data-ubicacion="Soacha">
-                        <img class="imagen-reporte" src="https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=500&q=80" alt="Gato en posible situación de maltrato">
-                        <div class="informacion-reporte">
-                            <span class="etiqueta-reporte etiqueta-naranja">POSIBLE MALTRATO</span>
-                            <h2>Gato en posible situación de maltrato</h2>
-                            <p>Se escucha llorar constantemente en una casa vecina. El gato se ve desaseado.</p>
-                            <div class="datos-reporte">
-                                <span>⌖ Ciudad Verde, Soacha</span>
-                                <span>▣ 25 de julio de 2026 · 03:15 p. m.</span>
-                            </div>
-                        </div>
-                        <div class="acciones-reporte">
-                            <span class="estado-reporte estado-revision">En revisión</span>
-                            <button type="button" class="boton-detalles" data-reporte="2">Ver detalles</button>
-                        </div>
-                    </article>
-
-                    <article class="tarjeta-reporte" data-estado="proceso" data-tipo="mascota-abandonada" data-ubicacion="Soacha">
-                        <img class="imagen-reporte" src="https://images.unsplash.com/photo-1558788353-f76d92427f16?auto=format&fit=crop&w=500&q=80" alt="Perro abandonado">
-                        <div class="informacion-reporte">
-                            <span class="etiqueta-reporte etiqueta-roja">MASCOTA ABANDONADA</span>
-                            <h2>Perrito abandonado en el barrio</h2>
-                            <p>Lo dejaron amarrado a un poste. No tiene collar, se ve asustado y sucio.</p>
-                            <div class="datos-reporte">
-                                <span>⌖ Barrio San Mateo, Soacha</span>
-                                <span>▣ 24 de julio de 2026 · 11:20 a. m.</span>
-                            </div>
-                        </div>
-                        <div class="acciones-reporte">
-                            <span class="estado-reporte estado-proceso">En proceso</span>
-                            <button type="button" class="boton-detalles" data-reporte="3">Ver detalles</button>
-                        </div>
-                    </article>
-
-                    <article class="tarjeta-reporte" data-estado="resuelto" data-tipo="mascota-perdida" data-ubicacion="Soacha">
-                        <img class="imagen-reporte" src="https://images.unsplash.com/photo-1543852786-1cf6624b9987?auto=format&fit=crop&w=500&q=80" alt="Gato perdido">
-                        <div class="informacion-reporte">
-                            <span class="etiqueta-reporte etiqueta-roja">MASCOTA PERDIDA</span>
-                            <h2>Gatito perdido, responde al nombre “Loki”</h2>
-                            <p>Se perdió en el conjunto residencial. Es muy juguetón y tiene collar rojo.</p>
-                            <div class="datos-reporte">
-                                <span>⌖ Conjunto La Pradera, Soacha</span>
-                                <span>▣ 24 de julio de 2026 · 09:05 a. m.</span>
-                            </div>
-                        </div>
-                        <div class="acciones-reporte">
-                            <span class="estado-reporte estado-resuelto">Resuelto</span>
-                            <button type="button" class="boton-detalles" data-reporte="4">Ver detalles</button>
-                        </div>
-                    </article>
-
-                    <article class="tarjeta-reporte" data-estado="cerrado" data-tipo="abandono" data-ubicacion="Soacha">
-                        <img class="imagen-reporte" src="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=500&q=80" alt="Abandono de cachorros">
-                        <div class="informacion-reporte">
-                            <span class="etiqueta-reporte etiqueta-naranja">CASO DE ABANDONO</span>
-                            <h2>Abandono de cachorros en lote baldío</h2>
-                            <p>Dejaron 3 cachorros en un lote sin comida ni agua.</p>
-                            <div class="datos-reporte">
-                                <span>⌖ Urbanización Villa Clara, Soacha</span>
-                                <span>▣ 23 de julio de 2026 · 08:30 p. m.</span>
-                            </div>
-                        </div>
-                        <div class="acciones-reporte">
-                            <span class="estado-reporte estado-cerrado">Cerrado</span>
-                            <button type="button" class="boton-detalles" data-reporte="5">Ver detalles</button>
-                        </div>
-                    </article>
-
-                    <article class="tarjeta-reporte" data-estado="revision" data-tipo="mascota-en-riesgo" data-ubicacion="Soacha">
-                        <img class="imagen-reporte" src="https://images.unsplash.com/photo-1558944351-cd5f06a0b9de?auto=format&fit=crop&w=500&q=80" alt="Perro en riesgo">
-                        <div class="informacion-reporte">
-                            <span class="etiqueta-reporte etiqueta-naranja">MASCOTA EN RIESGO</span>
-                            <h2>Perro en riesgo en la vía</h2>
-                            <p>Perro suelto en la vía principal, puede ser atropellado.</p>
-                            <div class="datos-reporte">
-                                <span>⌖ Vía Indumil, Soacha</span>
-                                <span>▣ 23 de julio de 2026 · 07:10 p. m.</span>
-                            </div>
-                        </div>
-                        <div class="acciones-reporte">
-                            <span class="estado-reporte estado-revision">En revisión</span>
-                            <button type="button" class="boton-detalles" data-reporte="6">Ver detalles</button>
-                        </div>
-                    </article>
-
+  <?php if (!$reportesComunidad): ?>
+    <p role="status"><?= $errorReportesComunidad ? 'No se pudieron cargar los reportes en este momento.' : 'Todavía no hay reportes publicados por la comunidad.' ?></p>
+  <?php else: ?>
+    <?php foreach ($reportesComunidad as $reporteComunidad): ?>
+      <?php
+        $tipoNormalizadoComunidad = strtolower(trim((string) $reporteComunidad['tipo']));
+        $estadoNormalizadoComunidad = $normalizarEstadoComunidad($reporteComunidad['estado']);
+        $estadoClaseComunidad = strpos($estadoNormalizadoComunidad, 'proceso') !== false ? 'estado-proceso' : (strpos($estadoNormalizadoComunidad, 'resuelto') !== false ? 'estado-resuelto' : (strpos($estadoNormalizadoComunidad, 'cerrado') !== false ? 'estado-cerrado' : 'estado-revision'));
+        $tipoClaseComunidad = strpos($tipoNormalizadoComunidad, 'perdid') !== false ? 'etiqueta-roja' : 'etiqueta-naranja';
+        $fotoComunidad = monpetUrlFotoMascota((string) $reporteComunidad['foto'], '../');
+        $fechaComunidad = $reporteComunidad['fecha_reporte'] ?: $reporteComunidad['fecha_creacion'];
+        $fechaComunidadTimestamp = strtotime((string) $fechaComunidad);
+        $creadoComunidadTimestamp = strtotime((string) $reporteComunidad['fecha_creacion']);
+      ?>
+      <article class="tarjeta-reporte" data-estado="<?= $monpetEscaparPerfil($estadoNormalizadoComunidad) ?>" data-tipo="<?= $monpetEscaparPerfil($tipoNormalizadoComunidad) ?>" data-ubicacion="<?= $monpetEscaparPerfil($reporteComunidad['ubicacion']) ?>" data-creado="<?= $creadoComunidadTimestamp !== false ? $creadoComunidadTimestamp : 0 ?>" data-mio="<?= $documentoActualReporte !== '' && $documentoActualReporte === $reporteComunidad['documento_usuario'] ? '1' : '0' ?>" data-busqueda="<?= $monpetEscaparPerfil($reporteComunidad['titulo'] . ' ' . $reporteComunidad['descripcion'] . ' ' . $reporteComunidad['ubicacion']) ?>">
+        <?php if ($fotoComunidad): ?><img class="imagen-reporte" src="<?= $monpetEscaparPerfil($fotoComunidad) ?>" alt="Foto adjunta al reporte"><?php else: ?><span class="imagen-reporte" role="img" aria-label="Reporte sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></span><?php endif; ?>
+        <div class="informacion-reporte">
+          <span class="etiqueta-reporte <?= $tipoClaseComunidad ?>"><?= $monpetEscaparPerfil(strtoupper($reporteComunidad['tipo'])) ?></span>
+          <h2><?= $monpetEscaparPerfil($reporteComunidad['titulo']) ?></h2>
+          <p><?= $monpetEscaparPerfil($reporteComunidad['descripcion']) ?></p>
+          <div class="datos-reporte">
+            <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $monpetEscaparPerfil($reporteComunidad['ubicacion'] ?: 'Ubicación no registrada') ?></span>
+            <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= $fechaComunidadTimestamp !== false ? $monpetEscaparPerfil(date('d/m/Y H:i', $fechaComunidadTimestamp)) : 'Fecha no disponible' ?></span>
+          </div>
+        </div>
+        <div class="acciones-reporte">
+          <span class="estado-reporte <?= $estadoClaseComunidad ?>"><?= $monpetEscaparPerfil($reporteComunidad['estado'] ?: 'Pendiente') ?></span>
+          <a class="boton-detalles" href="reportes_detalles.php?id=<?= (int) $reporteComunidad['id'] ?>">Ver detalles</a>
+        </div>
+      </article>
+    <?php endforeach; ?>
+  <?php endif; ?>
                 </div>
 
-                <div class="paginacion-reportes">
-                    <button type="button" class="boton-paginacion" id="paginaAnterior">‹&nbsp; Anterior</button>
-                    <div class="numeros-paginacion">
-                        <button type="button" class="pagina-activa">1</button>
-                        <button type="button">2</button>
-                        <button type="button">3</button>
-                    </div>
-                    <button type="button" class="boton-paginacion" id="paginaSiguiente">Siguiente&nbsp; ›</button>
-                </div>
-
+                <p class="paginacion-reportes">Mostrando hasta 100 reportes recientes.</p>
             </div>
         </section>
 
@@ -320,24 +270,23 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
                 <label class="campo-filtro">
                     <span>Tipo de reporte</span>
                     <select id="filtroTipo">
-                        <option>Todos los tipos</option>
-                        <option>Mascota perdida</option>
-                        <option>Posible maltrato</option>
-                        <option>Mascota abandonada</option>
-                        <option>Abandono</option>
-                        <option>Mascota en riesgo</option>
-                    </select>
+  <option value="">Todos los tipos</option>
+  <option value="perdida">Mascota perdida</option>
+  <option value="encontrada">Mascota encontrada</option>
+  <option value="abandono">Abandono</option>
+</select>
                 </label>
 
                 <label class="campo-filtro">
                     <span>Estado</span>
                     <select id="filtroEstado">
-                        <option>Todos los estados</option>
-                        <option>En proceso</option>
-                        <option>En revisión</option>
-                        <option>Resuelto</option>
-                        <option>Cerrado</option>
-                    </select>
+  <option value="">Todos los estados</option>
+  <option value="pendiente">Pendiente</option>
+  <option value="revision">En revisión</option>
+  <option value="proceso">En proceso</option>
+  <option value="resuelto">Resuelto</option>
+  <option value="cerrado">Cerrado</option>
+</select>
                 </label>
 
                 <label class="campo-filtro">
@@ -359,7 +308,7 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
                 </label>
 
                 <label class="opcion-mis-reportes">
-                    <input type="checkbox" id="soloMisReportes">
+                    <input type="checkbox" id="soloMisReportes" <?= $documentoActualReporte === '' ? 'disabled' : '' ?>>
                     <span>Solo mis reportes</span>
                 </label>
 
@@ -410,5 +359,6 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
 
 <?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
 
+    <script src="../js/reportes_comunidad.js" defer></script>
 </body>
 </html>

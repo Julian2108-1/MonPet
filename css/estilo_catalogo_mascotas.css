@@ -5968,3 +5968,7 @@ body>header .contenedor-logo .texto-logo>.slogan-banner {
         font-size: 0.82rem;
     }
 }
+
+/* Navegación de ficha: toda la tarjeta del catálogo es seleccionable. */
+.pet-card[data-mascota-url] { cursor: pointer; }
+.pet-card[data-mascota-url]:focus-visible { outline: 3px solid #7B42B6; outline-offset: 3px; }

@@ -9,7 +9,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const botonSiguiente = document.getElementById("boton-siguiente");
   const botonAnterior = document.getElementById("boton-anterior");
-
   const indicadores = document.querySelectorAll(".pasos-registro > div");
 
   let pasoActual = 0;

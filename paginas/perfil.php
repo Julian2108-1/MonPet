@@ -10,8 +10,13 @@ if ($documentoUsuario === '') {
 }
 
 require_once __DIR__ . '/../db/conexion.php';
+require_once __DIR__ . '/../includes/mascotas_vista.php';
 
 $usuarioPerfil = null;
+$conteoFavoritosPerfil = 0;
+$conteoSolicitudesPerfil = 0;
+$conteoReportesPerfil = 0;
+$actividadPerfil = [];
 try {
   // La columna telefono se agrega mediante la migración 006. Si esa migración
   // aún no se ejecutó, se presenta como no registrada sin bloquear el perfil.
@@ -23,7 +28,7 @@ try {
   $campoTelefono = $telefonoDisponible ? 'u.telefono' : "''";
 
   $sqlPerfil = "SELECT u.nombres, u.apellidos, u.correo, $campoTelefono AS telefono,
-                         u.ciudad, u.direccion, u.fecha_registro, td.nombre
+                         u.ciudad, u.direccion, u.fecha_registro, td.nombre, u.fecha_nacimiento
                   FROM usuario u
                   LEFT JOIN tipo_documento td ON td.tipo_documento_id = u.tipo_documento_id
                   WHERE u.documento_usuario = ?
@@ -39,7 +44,8 @@ try {
     $ciudadPerfil,
     $direccionPerfil,
     $fechaRegistroPerfil,
-    $tipoDocumentoPerfil
+    $tipoDocumentoPerfil,
+    $nacimientoPerfil
   );
 
   if ($consultaPerfil->fetch()) {
@@ -51,10 +57,58 @@ try {
       'ciudad' => $ciudadPerfil,
       'direccion' => $direccionPerfil,
       'fecha_registro' => $fechaRegistroPerfil,
-      'tipo_documento' => $tipoDocumentoPerfil
+      'tipo_documento' => $tipoDocumentoPerfil,
+      'fecha_nacimiento' => $nacimientoPerfil
     ];
   }
   $consultaPerfil->close();
+
+  $consultaConteo = $conexion->prepare('SELECT COUNT(*) FROM mascota_favorito WHERE documento_usuario = ?');
+  $consultaConteo->bind_param('s', $documentoUsuario);
+  $consultaConteo->execute();
+  $consultaConteo->bind_result($conteoFavoritosPerfil);
+  $consultaConteo->fetch();
+  $consultaConteo->close();
+
+  $consultaConteo = $conexion->prepare("SELECT COUNT(*) FROM solicitud_adopcion WHERE documento_usuario = ? AND LOWER(REPLACE(estado, 'ó', 'o')) IN ('pendiente', 'en revision', 'en proceso')");
+  $consultaConteo->bind_param('s', $documentoUsuario);
+  $consultaConteo->execute();
+  $consultaConteo->bind_result($conteoSolicitudesPerfil);
+  $consultaConteo->fetch();
+  $consultaConteo->close();
+
+  $consultaConteo = $conexion->prepare('SELECT COUNT(*) FROM reporte WHERE documento_usuario = ?');
+  $consultaConteo->bind_param('s', $documentoUsuario);
+  $consultaConteo->execute();
+  $consultaConteo->bind_result($conteoReportesPerfil);
+  $consultaConteo->fetch();
+  $consultaConteo->close();
+
+  $consultaActividad = $conexion->prepare("SELECT tipo, referencia_id, titulo, detalle, fecha, imagen FROM (
+      SELECT 'favorito' AS tipo, m.mascota_id AS referencia_id, CONCAT('Guardaste a ', m.nombre, ' en tus favoritos') AS titulo,
+             CONCAT(COALESCE(e.nombre, 'Mascota'), ' · ', COALESCE(r.nombre, 'Raza no registrada')) AS detalle,
+             f.fecha_me_gusta AS fecha, m.foto AS imagen
+      FROM mascota_favorito f INNER JOIN mascota m ON m.mascota_id = f.mascota_id
+      LEFT JOIN raza r ON r.raza_id = m.raza_id LEFT JOIN especie e ON e.id_especie = r.id_especie
+      WHERE f.documento_usuario = ?
+      UNION ALL
+      SELECT 'solicitud', s.soli_adopcion_id, 'Solicitud de adopción enviada',
+             CONCAT('Para ', COALESCE(m.nombre, 'mascota'), ' · ', COALESCE(s.estado, 'pendiente')),
+             s.fecha_solicitud, m.foto
+      FROM solicitud_adopcion s LEFT JOIN mascota m ON m.mascota_id = s.mascota_id
+      WHERE s.documento_usuario = ?
+      UNION ALL
+      SELECT 'reporte', r.reporte_id, 'Creaste un reporte', CONCAT(COALESCE(r.titulo, r.tipo_reporte), ' · ', COALESCE(r.estado, 'pendiente')),
+             r.fecha_creacion, r.foto
+      FROM reporte r WHERE r.documento_usuario = ?
+  ) AS actividad ORDER BY fecha DESC LIMIT 4");
+  $consultaActividad->bind_param('sss', $documentoUsuario, $documentoUsuario, $documentoUsuario);
+  $consultaActividad->execute();
+  $consultaActividad->bind_result($tipoActividad, $referenciaActividad, $tituloActividad, $detalleActividad, $fechaActividad, $imagenActividad);
+  while ($consultaActividad->fetch()) {
+    $actividadPerfil[] = ['tipo' => $tipoActividad, 'id' => (int) $referenciaActividad, 'titulo' => $tituloActividad, 'detalle' => $detalleActividad, 'fecha' => $fechaActividad, 'imagen' => $imagenActividad];
+  }
+  $consultaActividad->close();
 } catch (Throwable $error) {
   error_log('MonPet perfil: no se pudo consultar el usuario: ' . $error->getMessage());
   http_response_code(500);
@@ -76,7 +130,8 @@ $monpetDocumentoMostrar = $documentoUsuario;
 $monpetTipoDocumentoMostrar = trim((string) ($usuarioPerfil['tipo_documento'] ?? '')) ?: 'No registrado';
 $fechaRegistroTimestamp = !empty($usuarioPerfil['fecha_registro']) ? strtotime((string) $usuarioPerfil['fecha_registro']) : false;
 $monpetFechaRegistroMostrar = $fechaRegistroTimestamp !== false ? date('d/m/Y', $fechaRegistroTimestamp) : 'No disponible';
-$monpetFechaNacimientoMostrar = 'No registrada';
+$fechaNacimientoTimestamp = !empty($usuarioPerfil['fecha_nacimiento']) ? strtotime((string) $usuarioPerfil['fecha_nacimiento']) : false;
+$monpetFechaNacimientoMostrar = $fechaNacimientoTimestamp !== false ? date('d/m/Y', $fechaNacimientoTimestamp) : 'No registrada';
 $nombreUsuario = $monpetNombreCompleto;
 
 // Mantener actualizados los datos de cabecera con la información real de la cuenta.
@@ -151,9 +206,8 @@ $_SESSION['apellidos'] = (string) $usuarioPerfil['apellidos'];
               <img id="profile-photo"
                 src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=320&h=320&fit=crop&crop=faces"
                 alt="Foto de perfil del usuario">
-              <button class="photo-edit-button" id="choose-photo" type="button" aria-label="Cambiar foto de perfil"><i
+                  <button class="photo-edit-button" id="choose-photo" type="button" disabled title="La cuenta no tiene almacenamiento de foto de perfil" aria-label="La cuenta no tiene almacenamiento de foto de perfil"><i
                   class="fa-solid fa-camera" aria-hidden="true"></i></button>
-              <input id="photo-file" type="file" accept="image/*" hidden>
             </div>
             <div class="profile-identity">
               <h2><span class="profile-name">
@@ -175,17 +229,17 @@ $_SESSION['apellidos'] = (string) $usuarioPerfil['apellidos'];
             </div>
             <div class="profile-stats" aria-label="Estadísticas de la cuenta">
               <a class="stat-card" href="favoritos.php"><span class="stat-icon stat-purple"><i class="fa-solid fa-heart"
-                    aria-hidden="true"></i></span><span><strong id="favorite-count">3</strong><small>Mascotas
+                  aria-hidden="true"></i></span><span><strong id="favorite-count"><?= (int) $conteoFavoritosPerfil ?></strong><small>Mascotas
                     guardadas</small></span></a>
               <a class="stat-card" href="solicitudes.php"><span class="stat-icon stat-purple"><i
                     class="fa-regular fa-file-lines"
-                    aria-hidden="true"></i></span><span><strong>2</strong><small>Solicitudes activas</small></span></a>
-              <a class="stat-card" href="notificaciones_usuarios.php"><span class="stat-icon stat-orange"><i
-                    class="fa-regular fa-flag" aria-hidden="true"></i></span><span><strong>5</strong><small>Reportes
+                    aria-hidden="true"></i></span><span><strong><?= (int) $conteoSolicitudesPerfil ?></strong><small>Solicitudes activas</small></span></a>
+              <a class="stat-card" href="perfil_usuario_reportes.php"><span class="stat-icon stat-orange"><i
+                    class="fa-regular fa-flag" aria-hidden="true"></i></span><span><strong><?= (int) $conteoReportesPerfil ?></strong><small>Reportes
                     realizados</small></span></a>
-              <a class="stat-card" href="notificaciones_usuarios.php"><span class="stat-icon stat-green"><i
-                    class="fa-solid fa-paw" aria-hidden="true"></i></span><span><strong>12</strong><small>Donaciones
-                    realizadas</small></span></a>
+              <a class="stat-card" href="no_disponible.php?seccion=donaciones"><span class="stat-icon stat-green"><i
+                    class="fa-solid fa-paw" aria-hidden="true"></i></span><span><strong>—</strong><small>Donaciones
+                    registradas</small></span></a>
             </div>
           </section>
 
@@ -252,69 +306,42 @@ $_SESSION['apellidos'] = (string) $usuarioPerfil['apellidos'];
               <div class="activity-heading">
                 <div class="panel-title"><i class="fa-regular fa-clock" aria-hidden="true"></i>
                   <h2>Actividad reciente</h2>
-                </div><a href="notificaciones_usuarios.php">Ver toda mi actividad</a>
+                </div><a href="perfil_usuario_reportes.php">Ver mis reportes</a>
               </div>
-              <a class="activity-row" href="favoritos.php"><img
-                  src="https://images.unsplash.com/photo-1552053831-71594a27632d?w=100&h=100&fit=crop"
-                  alt="Labrador"><span class="activity-type purple"><i class="fa-regular fa-heart"
-                    aria-hidden="true"></i></span><span class="activity-copy"><strong>Guardaste a “Luna” en tus
-                    favoritos</strong><small>Labrador · Hembra · 2 años</small></span><time>Hace 2 días</time></a>
-              <a class="activity-row" href="solicitudes.php"><img
-                  src="https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=100&h=100&fit=crop"
-                  alt="Max"><span class="activity-type purple"><i class="fa-regular fa-file-lines"
-                    aria-hidden="true"></i></span><span class="activity-copy"><strong>Solicitud de adopción
-                    enviada</strong><small>Para “Max”</small><em class="status-review">En revisión</em></span><time>Hace
-                  5 días</time></a>
-              <a class="activity-row" href="notificaciones_usuarios.php"><img
-                  src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=100&h=100&fit=crop"
-                  alt="Gato encontrado"><span class="activity-type green"><i class="fa-regular fa-flag"
-                    aria-hidden="true"></i></span><span class="activity-copy"><strong>Reporte
-                    realizado</strong><small>Mascota encontrada en la Calle 80</small><em
-                    class="status-resolved">Resuelto</em></span><time>Hace 1 semana</time></a>
-              <a class="activity-row" href="notificaciones_usuarios.php"><span class="activity-image-placeholder"><i
-                    class="fa-regular fa-calendar" aria-hidden="true"></i></span><span class="activity-type purple"><i
-                    class="fa-regular fa-calendar" aria-hidden="true"></i></span><span
-                  class="activity-copy"><strong>Donación realizada</strong><small>Gracias por ayudar a más
-                    peluditos</small></span><time class="activity-amount">$50.000 COP<br><small>Hace 2
-                    semanas</small></time></a>
+              <?php if (!$actividadPerfil): ?>
+                <p class="activity-row" role="status">Aún no tienes actividad registrada.</p>
+              <?php else: ?>
+                <?php foreach ($actividadPerfil as $actividad): ?>
+                  <?php
+                    $tipo = (string) $actividad['tipo'];
+                    $destinoActividad = $tipo === 'solicitud'
+                      ? 'detalle_solicitud.php?id=' . (int) $actividad['id']
+                      : ($tipo === 'reporte' ? 'reportes_detalles.php?id=' . (int) $actividad['id'] : 'informacion_mascota.php?id=' . (int) $actividad['id']);
+                    $iconoActividad = $tipo === 'solicitud' ? 'fa-file-lines' : ($tipo === 'reporte' ? 'fa-flag' : 'fa-heart');
+                    $claseActividad = $tipo === 'reporte' ? 'green' : 'purple';
+                    $fotoActividad = monpetUrlFotoMascota((string) ($actividad['imagen'] ?? ''), '../');
+                    $fechaActividadTimestamp = strtotime((string) ($actividad['fecha'] ?? ''));
+                  ?>
+                  <a class="activity-row" href="<?= $monpetEscapar($destinoActividad) ?>">
+                    <?php if ($fotoActividad): ?>
+                      <img src="<?= $monpetEscapar($fotoActividad) ?>" alt="">
+                    <?php else: ?>
+                      <span class="activity-image-placeholder"><i class="fa-solid fa-paw" aria-hidden="true"></i></span>
+                    <?php endif; ?>
+                    <span class="activity-type <?= $claseActividad ?>"><i class="fa-regular <?= $iconoActividad ?>" aria-hidden="true"></i></span>
+                    <span class="activity-copy"><strong><?= $monpetEscapar($actividad['titulo']) ?></strong><small><?= $monpetEscapar($actividad['detalle']) ?></small></span>
+                    <time<?= $fechaActividadTimestamp !== false ? ' datetime="' . $monpetEscapar(date(DATE_ATOM, $fechaActividadTimestamp)) . '"' : '' ?>><?= $fechaActividadTimestamp !== false ? $monpetEscapar(date('d/m/Y', $fechaActividadTimestamp)) : 'Fecha no disponible' ?></time>
+                  </a>
+                <?php endforeach; ?>
+              <?php endif; ?>
             </section>
           </div>
         </div>
       </div>
     </div>
   </main>
+<?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
 
-  <dialog class="edit-profile-dialog" id="edit-profile-dialog" aria-labelledby="edit-profile-title">
-    <form id="edit-profile-form" method="dialog">
-      <div class="dialog-heading">
-        <div>
-          <h2 id="edit-profile-title">Editar perfil</h2>
-          <p>Actualiza tus datos personales.</p>
-        </div><button class="dialog-close" type="button" id="close-edit-profile" aria-label="Cerrar">&times;</button>
-      </div>
-      <div class="edit-fields">
-        <label>Nombre completo<input name="name" autocomplete="name" required maxlength="80"></label>
-        <label>Correo electrónico<input name="email" type="email" autocomplete="email" required maxlength="120"></label>
-        <label>Teléfono<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
-        <label>Tipo de documento<select name="documentType">
-            <option>Cédula de ciudadanía</option>
-            <option>Cédula de extranjería</option>
-            <option>Pasaporte</option>
-          </select></label>
-        <label>Número de documento<input name="documentNumber" inputmode="numeric" maxlength="30"></label>
-        <label>Fecha de nacimiento<input name="birthDate" type="date"></label>
-        <label>Dirección<input name="address" autocomplete="street-address" maxlength="120"></label>
-        <label>Ciudad y departamento<input name="city" autocomplete="address-level2" maxlength="100"></label>
-      </div>
-      <p class="profile-save-message" id="profile-save-message" role="status" aria-live="polite"></p>
-      <div class="dialog-actions"><button type="button" class="cancel-edit"
-          id="cancel-edit-profile">Cancelar</button><button type="submit" class="save-profile">Guardar cambios</button>
-      </div>
-    </form>
-  </dialog>
-
-  <?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
-  <script src="../js/script_perfil.js" defer></script>
 </body>
 
 </html>

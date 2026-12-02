@@ -2,9 +2,124 @@
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
-$monpetTieneSesion = trim((string) ($_SESSION['documento_usuario'] ?? '')) !== '';
-$monpetNombreUsuario = trim((string) ($_SESSION['nombres'] ?? '') . ' ' . (string) ($_SESSION['apellidos'] ?? ''));
-$nombreUsuario = $monpetNombreUsuario;
+require_once __DIR__ . '/../db/conexion.php';
+require_once __DIR__ . '/../includes/favoritos_mascotas.php';
+require_once __DIR__ . '/../includes/mascotas_vista.php';
+
+$documentoCatalogo = trim((string) ($_SESSION['documento_usuario'] ?? ''));
+$escaparCatalogo = static fn($dato): string => htmlspecialchars((string) ($dato ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$tokenFavoritosCatalogo = (string) ($_SESSION['csrf_token_favoritos'] ?? '');
+$tipoCatalogo = isset($_GET['tipo']) && in_array($_GET['tipo'], ['perros', 'gatos'], true) ? $_GET['tipo'] : '';
+$tamanosCatalogo = $_GET['size'] ?? [];
+if (!is_array($tamanosCatalogo)) $tamanosCatalogo = [];
+$tamanosCatalogo = array_values(array_intersect(array_map('strval', $tamanosCatalogo), ['pequeno', 'mediano', 'grande']));
+$minimoEdadCatalogo = filter_var($_GET['edad_min'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 10]]);
+$maximoEdadCatalogo = filter_var($_GET['edad_max'] ?? 10, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 10]]);
+$minimoEdadCatalogo = $minimoEdadCatalogo === false ? 0 : $minimoEdadCatalogo;
+$maximoEdadCatalogo = $maximoEdadCatalogo === false ? 10 : $maximoEdadCatalogo;
+if ($minimoEdadCatalogo > $maximoEdadCatalogo) $minimoEdadCatalogo = $maximoEdadCatalogo;
+$ciudadCatalogo = isset($_GET['city']) && is_string($_GET['city']) ? trim(substr($_GET['city'], 0, 100)) : '';
+$ordenCatalogo = isset($_GET['orden']) && in_array($_GET['orden'], ['recientes', 'antiguos', 'nombre'], true) ? $_GET['orden'] : 'recientes';
+$mascotasCatalogo = [];
+$totalMascotasCatalogo = 0;
+$paginaCatalogo = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$paginaCatalogo = $paginaCatalogo === false ? 1 : $paginaCatalogo;
+$mascotasPorPagina = 12;
+$paginasCatalogo = 1;
+$ciudadesCatalogo = [];
+$errorCatalogo = false;
+$estadoFavoritosCatalogo = monpetCargarEstadosMascotas($conexion, $documentoCatalogo);
+
+try {
+    $resultadoCiudades = $conexion->query("SELECT DISTINCT TRIM(ciudad) AS ciudad FROM refugio WHERE ciudad IS NOT NULL AND TRIM(ciudad) <> '' ORDER BY ciudad");
+    while ($filaCiudad = $resultadoCiudades->fetch_assoc()) $ciudadesCatalogo[] = (string) $filaCiudad['ciudad'];
+    $resultadoCiudades->free();
+
+    $condiciones = ["LOWER(TRIM(m.estado)) = 'disponible'"];
+    $parametros = [];
+    $tiposParametros = '';
+    if ($tipoCatalogo !== '') {
+        $condiciones[] = 'LOWER(e.nombre) LIKE ?';
+        $parametros[] = $tipoCatalogo === 'gatos' ? '%gat%' : '%perr%';
+        $tiposParametros .= 's';
+    }
+    if ($tamanosCatalogo) {
+        $marcadoresTamanos = implode(', ', array_fill(0, count($tamanosCatalogo), '?'));
+        $condiciones[] = "LOWER(REPLACE(m.tamano, 'ñ', 'n')) IN ($marcadoresTamanos)";
+        foreach ($tamanosCatalogo as $tamanoCatalogo) $parametros[] = $tamanoCatalogo;
+        $tiposParametros .= str_repeat('s', count($tamanosCatalogo));
+    }
+    if ($ciudadCatalogo !== '') {
+        $condiciones[] = 'LOWER(TRIM(ref.ciudad)) = LOWER(TRIM(?))';
+        $parametros[] = $ciudadCatalogo;
+        $tiposParametros .= 's';
+    }
+    if (array_key_exists('edad_min', $_GET) && $minimoEdadCatalogo > 0) {
+        $condiciones[] = 'm.fecha_nacimiento IS NOT NULL AND TIMESTAMPDIFF(YEAR, m.fecha_nacimiento, CURDATE()) >= ?';
+        $parametros[] = $minimoEdadCatalogo;
+        $tiposParametros .= 'i';
+    }
+    if (array_key_exists('edad_max', $_GET) && $maximoEdadCatalogo < 10) {
+        $condiciones[] = 'm.fecha_nacimiento IS NOT NULL AND TIMESTAMPDIFF(YEAR, m.fecha_nacimiento, CURDATE()) <= ?';
+        $parametros[] = $maximoEdadCatalogo;
+        $tiposParametros .= 'i';
+    }
+    $desdeSql = ' FROM mascota AS m
+                  LEFT JOIN raza AS r ON r.raza_id = m.raza_id
+                  LEFT JOIN especie AS e ON e.id_especie = r.id_especie
+                  LEFT JOIN refugio AS ref ON ref.nit = m.nit
+                  WHERE ' . implode(' AND ', $condiciones);
+    $consultaConteoCatalogo = $conexion->prepare('SELECT COUNT(*)' . $desdeSql);
+    if ($parametros) {
+        $argumentosConteo = [$tiposParametros];
+        foreach ($parametros as &$parametroConteo) $argumentosConteo[] = &$parametroConteo;
+        call_user_func_array([$consultaConteoCatalogo, 'bind_param'], $argumentosConteo);
+        unset($parametroConteo);
+    }
+    $consultaConteoCatalogo->execute();
+    $consultaConteoCatalogo->bind_result($totalMascotasCatalogo);
+    $consultaConteoCatalogo->fetch();
+    $consultaConteoCatalogo->close();
+    $paginasCatalogo = max(1, (int) ceil($totalMascotasCatalogo / $mascotasPorPagina));
+    $paginaCatalogo = min($paginaCatalogo, $paginasCatalogo);
+    $offsetCatalogo = ($paginaCatalogo - 1) * $mascotasPorPagina;
+
+    $ordenSql = [
+        'recientes' => 'm.fecha_ingreso DESC, m.mascota_id DESC',
+        'antiguos' => 'm.fecha_ingreso ASC, m.mascota_id ASC',
+        'nombre' => 'm.nombre ASC, m.mascota_id ASC',
+    ][$ordenCatalogo];
+    $sqlCatalogo = 'SELECT m.mascota_id, m.nombre, m.foto, m.tamano, m.fecha_nacimiento, m.fecha_ingreso,
+                           m.estado, r.nombre AS raza, e.nombre AS especie, ref.ciudad
+                    ' . $desdeSql . ' ORDER BY ' . $ordenSql . ' LIMIT ? OFFSET ?';
+    $consultaCatalogo = $conexion->prepare($sqlCatalogo);
+    $parametrosConsultaCatalogo = $parametros;
+    $parametrosConsultaCatalogo[] = $mascotasPorPagina;
+    $parametrosConsultaCatalogo[] = $offsetCatalogo;
+    $tiposConsultaCatalogo = $tiposParametros . 'ii';
+    if ($parametrosConsultaCatalogo) {
+        $argumentos = [$tiposConsultaCatalogo];
+        foreach ($parametrosConsultaCatalogo as &$parametro) $argumentos[] = &$parametro;
+        call_user_func_array([$consultaCatalogo, 'bind_param'], $argumentos);
+        unset($parametro);
+    }
+    $consultaCatalogo->execute();
+    $consultaCatalogo->bind_result($idFila, $nombreFila, $fotoFila, $tamanoFila, $nacimientoFila, $ingresoFila, $estadoFila, $razaFila, $especieFila, $ciudadFila);
+    while ($consultaCatalogo->fetch()) {
+        $mascotasCatalogo[] = [
+            'id' => (int) $idFila, 'nombre' => $nombreFila, 'foto' => $fotoFila, 'tamano' => $tamanoFila,
+            'nacimiento' => $nacimientoFila, 'ingreso' => $ingresoFila, 'estado' => $estadoFila,
+            'raza' => $razaFila, 'especie' => $especieFila, 'ciudad' => $ciudadFila,
+        ];
+    }
+    $consultaCatalogo->close();
+} catch (Throwable $error) {
+    error_log('MonPet catálogo: no se pudo cargar el listado: ' . $error->getMessage());
+    $errorCatalogo = true;
+    $mascotasCatalogo = [];
+}
+$tipoSeleccionadoCatalogo = $tipoCatalogo;
+$nombreUsuario = trim((string) ($_SESSION['nombres'] ?? '') . ' ' . (string) ($_SESSION['apellidos'] ?? ''));
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -12,6 +127,7 @@ $nombreUsuario = $monpetNombreUsuario;
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-favoritos" content="<?= $escaparCatalogo($tokenFavoritosCatalogo) ?>">
   <title>MonPet - Catálogo de Mascotas</title>
   <link rel="stylesheet" href="../css/estilo_catalogo_mascotas.css?v=20261201-monpet-reference">
   <!-- Hoja de estilos principal -->
@@ -98,13 +214,13 @@ $nombreUsuario = $monpetNombreUsuario;
         </div>
 
         <form id="filters-form" action="catalogo_mascotas.php" method="get">
-          <input type="hidden" id="pet-type-filter" name="tipo" value="">
+          <input type="hidden" id="pet-type-filter" name="tipo" value="<?= $escaparCatalogo($tipoSeleccionadoCatalogo) ?>">
 
           <!-- Filtro: Tipo de mascota -->
           <div class="filter-group">
             <label class="filter-label">Tipo de mascota</label>
             <div class="pet-type-selector">
-              <button type="button" class="type-btn active" data-type="perros">
+              <button type="button" class="type-btn" data-type="perros" aria-pressed="false">
                 <i class="fa-solid fa-dog"></i> Perros
               </button>
               <button type="button" class="type-btn" data-type="gatos">
@@ -137,15 +253,16 @@ $nombreUsuario = $monpetNombreUsuario;
           <div class="filter-group">
             <label class="filter-label">Sexo</label>
             <label class="checkbox-container">
-              <input type="checkbox" name="gender[]" value="macho">
+              <input type="checkbox" disabled>
               <span class="checkmark"></span>
               Macho
             </label>
             <label class="checkbox-container">
-              <input type="checkbox" name="gender[]" value="hembra">
+              <input type="checkbox" disabled>
               <span class="checkmark"></span>
               Hembra
             </label>
+            <small>El registro de mascotas no incluye sexo.</small>
           </div>
 
           <!-- Filtro: Rango de Edad -->
@@ -165,19 +282,10 @@ $nombreUsuario = $monpetNombreUsuario;
           <div class="filter-group">
             <label class="filter-label">Ubicación</label>
             <select class="select-input" id="city-filter" name="city">
-              <option value="" disabled selected>Selecciona un barrio de Soacha</option>
-              <option value="compartir">Compartir</option>
-              <option value="ciudad-latina">Ciudad Latina</option>
-              <option value="ducales">Ducales</option>
-              <option value="danubio">Danubio</option>
-              <option value="el-carmen">El Carmen</option>
-              <option value="leon-xiii">León XIII</option>
-              <option value="olivos">Olivos</option>
-              <option value="ciudadela-sucre">Ciudadela Sucre</option>
-              <option value="luis-carlos-galan">Luis Carlos Galán</option>
-              <option value="la-florida">La Florida</option>
-              <option value="la-pradera">La Pradera</option>
-              <option value="san-nicolas">San Nicolás</option>
+              <option value="" <?= $ciudadCatalogo === '' ? 'selected' : '' ?>>Todas las ciudades</option>
+              <?php foreach ($ciudadesCatalogo as $ciudadOpcionCatalogo): ?>
+                <option value="<?= $escaparCatalogo($ciudadOpcionCatalogo) ?>" <?= $ciudadCatalogo === $ciudadOpcionCatalogo ? 'selected' : '' ?>><?= $escaparCatalogo($ciudadOpcionCatalogo) ?></option>
+              <?php endforeach; ?>
             </select>
           </div>
 
@@ -195,7 +303,7 @@ $nombreUsuario = $monpetNombreUsuario;
 
         <!-- Barra superior de resultados y ordenamiento -->
         <div class="catalog-top-bar">
-          <span class="results-count" id="results-count"><strong>8</strong> mascotas disponibles</span>
+          <span class="results-count" id="results-count"><strong><?= (int) $totalMascotasCatalogo ?></strong> <?= (int) $totalMascotasCatalogo === 1 ? 'mascota disponible' : 'mascotas disponibles' ?></span>
 
           <div class="sort-and-view">
             <label for="sort">Ordenar por:</label>
@@ -217,202 +325,66 @@ $nombreUsuario = $monpetNombreUsuario;
         <!-- Grilla que contiene las tarjetas de mascotas -->
         <div class="pets-grid" id="pets-grid">
 
-          <!-- PHP_PET_CARDS_START -->
-          <!-- TARJETA 1: Buddy -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1552053831-71594a27632d?w=400&auto=format&fit=crop"
-                alt="Buddy - Labrador Retriever">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Buddy</h3>
-                <span class="gender-icon male"><i class="fa-solid fa-mars"></i></span>
+          <?php foreach ($mascotasCatalogo as $mascotaCatalogo): ?>
+            <?php
+              $idMascotaCatalogo = (int) $mascotaCatalogo['id'];
+              $nombreMascotaCatalogo = trim((string) $mascotaCatalogo['nombre']);
+              $especieMascotaCatalogo = trim((string) ($mascotaCatalogo['especie'] ?? ''));
+              $razaMascotaCatalogo = trim((string) ($mascotaCatalogo['raza'] ?? '')) ?: 'Raza no registrada';
+              $tamanoMascotaCatalogo = trim((string) ($mascotaCatalogo['tamano'] ?? '')) ?: 'Tamaño no registrado';
+              $ciudadMascotaCatalogo = trim((string) ($mascotaCatalogo['ciudad'] ?? '')) ?: 'Ubicación no registrada';
+              $fotoMascotaCatalogo = monpetUrlFotoMascota((string) ($mascotaCatalogo['foto'] ?? ''), '../');
+              $estadoFavoritoCatalogo = $estadoFavoritosCatalogo[$idMascotaCatalogo] ?? ['marcado' => false, 'cantidad' => 0];
+              $edadMascotaCatalogo = monpetEdadMascota($mascotaCatalogo['nacimiento'] ?? null);
+              $tipoMascotaCatalogo = preg_match('/gat/i', $especieMascotaCatalogo) ? 'gatos' : 'perros';
+              $tamanoNormalizadoCatalogo = function_exists('mb_strtolower') ? mb_strtolower($tamanoMascotaCatalogo, 'UTF-8') : strtolower($tamanoMascotaCatalogo);
+              if (str_contains($tamanoNormalizadoCatalogo, 'peque')) $tamanoNormalizadoCatalogo = 'pequeno';
+              elseif (str_contains($tamanoNormalizadoCatalogo, 'median')) $tamanoNormalizadoCatalogo = 'mediano';
+              elseif (str_contains($tamanoNormalizadoCatalogo, 'grand')) $tamanoNormalizadoCatalogo = 'grande';
+              else $tamanoNormalizadoCatalogo = '';
+            ?>
+            <article class="pet-card" data-tarjeta-mascota data-mascota-url="informacion_mascota.php?id=<?= $idMascotaCatalogo ?>" role="link" tabindex="0" aria-label="Ver información de <?= $escaparCatalogo($nombreMascotaCatalogo) ?>" data-name="<?= $escaparCatalogo($nombreMascotaCatalogo) ?>" data-type="<?= $escaparCatalogo($tipoMascotaCatalogo) ?>" data-size="<?= $escaparCatalogo($tamanoNormalizadoCatalogo) ?>">
+              <div class="card-image-container">
+                <a href="informacion_mascota.php?id=<?= $idMascotaCatalogo ?>" aria-label="Ver información de <?= $escaparCatalogo($nombreMascotaCatalogo) ?>">
+                  <?php if ($fotoMascotaCatalogo): ?>
+                    <img src="<?= $escaparCatalogo($fotoMascotaCatalogo) ?>" alt="Foto de <?= $escaparCatalogo($nombreMascotaCatalogo) ?>">
+                  <?php else: ?>
+                    <span class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></span>
+                  <?php endif; ?>
+                </a>
+                <span class="status-badge"><?= $escaparCatalogo($mascotaCatalogo['estado'] ?: 'Disponible') ?></span>
+                <button type="button" class="favorite-btn" data-favorito-mascota data-mascota-id="<?= $idMascotaCatalogo ?>" data-marcado="<?= $estadoFavoritoCatalogo['marcado'] ? '1' : '0' ?>" data-cantidad="<?= (int) $estadoFavoritoCatalogo['cantidad'] ?>" data-autenticado="<?= $documentoCatalogo !== '' ? '1' : '0' ?>" aria-pressed="<?= $estadoFavoritoCatalogo['marcado'] ? 'true' : 'false' ?>" aria-label="Agregar <?= $escaparCatalogo($nombreMascotaCatalogo) ?> a favoritos"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
               </div>
-              <p class="pet-breed">Labrador Retriever</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 2 años</span>
-                <span><i class="fa-solid fa-paw"></i> Grande</span>
+              <div class="card-content">
+                <div class="pet-title">
+                  <h3><a href="informacion_mascota.php?id=<?= $idMascotaCatalogo ?>"><?= $escaparCatalogo($nombreMascotaCatalogo) ?></a></h3>
+                  <span class="gender-icon" aria-label="<?= $escaparCatalogo($especieMascotaCatalogo ?: 'Especie no registrada') ?>"><i class="fa-solid <?= $tipoMascotaCatalogo === 'gatos' ? 'fa-cat' : 'fa-dog' ?>" aria-hidden="true"></i></span>
+                </div>
+                <p class="pet-breed"><?= $escaparCatalogo($razaMascotaCatalogo) ?></p>
+                <div class="pet-details">
+                  <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> <?= $escaparCatalogo($edadMascotaCatalogo) ?></span>
+                  <span><i class="fa-solid fa-paw" aria-hidden="true"></i> <?= $escaparCatalogo($tamanoMascotaCatalogo) ?></span>
+                </div>
+                <p class="pet-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $escaparCatalogo($ciudadMascotaCatalogo) ?></p>
               </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> Compartir, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 2: Luna -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=400&auto=format&fit=crop"
-                alt="Luna - Gato doméstico">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Luna</h3>
-                <span class="gender-icon female"><i class="fa-solid fa-venus"></i></span>
-              </div>
-              <p class="pet-breed">Gato doméstico</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 1 año</span>
-                <span><i class="fa-solid fa-paw"></i> Mediano</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> Ciudad Latina, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 3: Max -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?w=400&auto=format&fit=crop"
-                alt="Max - Criollo">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Max</h3>
-                <span class="gender-icon male"><i class="fa-solid fa-mars"></i></span>
-              </div>
-              <p class="pet-breed">Criollo</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 3 años</span>
-                <span><i class="fa-solid fa-paw"></i> Grande</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> Ciudadela Sucre, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 4: Mía -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1533738363-b7f9aef128ce?w=400&auto=format&fit=crop"
-                alt="Mía - Gata doméstica">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Mía</h3>
-                <span class="gender-icon female"><i class="fa-solid fa-venus"></i></span>
-              </div>
-              <p class="pet-breed">Gata doméstica</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 8 meses</span>
-                <span><i class="fa-solid fa-paw"></i> Pequeño</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> León XIII, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 5: Rocky -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=400&auto=format&fit=crop"
-                alt="Rocky - Pastor Alemán">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Rocky</h3>
-                <span class="gender-icon male"><i class="fa-solid fa-mars"></i></span>
-              </div>
-              <p class="pet-breed">Pastor Alemán</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 4 meses</span>
-                <span><i class="fa-solid fa-paw"></i> Mediano</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> Ducales, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 6: Nala -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=400&auto=format&fit=crop"
-                alt="Nala - Gato doméstico">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Nala</h3>
-                <span class="gender-icon female"><i class="fa-solid fa-venus"></i></span>
-              </div>
-              <p class="pet-breed">Gato doméstico</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 2 años</span>
-                <span><i class="fa-solid fa-paw"></i> Mediano</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> La Florida, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 7: Toby -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=400&auto=format&fit=crop"
-                alt="Toby - Criollo">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Toby</h3>
-                <span class="gender-icon male"><i class="fa-solid fa-mars"></i></span>
-              </div>
-              <p class="pet-breed">Criollo</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 1 año</span>
-                <span><i class="fa-solid fa-paw"></i> Mediano</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> San Nicolás, Soacha</p>
-            </div>
-          </article>
-
-          <!-- TARJETA 8: Simba -->
-          <article class="pet-card">
-            <div class="card-image-container">
-              <img src="https://images.unsplash.com/photo-1574158622682-e40e69881006?w=400&auto=format&fit=crop"
-                alt="Simba - Gato doméstico">
-              <span class="status-badge">Disponible</span>
-              <button class="favorite-btn" aria-label="Guardar en favoritos"><i
-                  class="fa-regular fa-heart"></i></button>
-            </div>
-            <div class="card-content">
-              <div class="pet-title">
-                <h3>Simba</h3>
-                <span class="gender-icon male"><i class="fa-solid fa-mars"></i></span>
-              </div>
-              <p class="pet-breed">Gato doméstico</p>
-              <div class="pet-details">
-                <span><i class="fa-regular fa-calendar"></i> 3 meses</span>
-                <span><i class="fa-solid fa-paw"></i> Pequeño</span>
-              </div>
-              <p class="pet-location"><i class="fa-solid fa-location-dot"></i> Danubio, Soacha</p>
-            </div>
-          </article>
-
-          <!-- PHP_PET_CARDS_END -->
+            </article>
+          <?php endforeach; ?>
         </div>
 
-        <p id="empty-state" class="empty-state" hidden>No encontramos mascotas con esos filtros. Prueba cambiando tu búsqueda.</p>
+        <p id="empty-state" class="empty-state" <?= $mascotasCatalogo ? 'hidden' : '' ?>><?= $errorCatalogo ? 'No se pudieron cargar las mascotas en este momento.' : 'No hay mascotas disponibles con los filtros seleccionados.' ?></p>
 
         <!-- Paginación inferior -->
-        <div class="pagination">
-          <button class="page-btn nav-btn" type="button" disabled aria-label="Página anterior"><i class="fa-solid fa-chevron-left"></i></button>
-          <button class="page-btn active" type="button" aria-current="page">1</button>
-          <button class="page-btn nav-btn" type="button" disabled aria-label="Página siguiente"><i class="fa-solid fa-chevron-right"></i></button>
-        </div>
+        <nav class="pagination" aria-label="Paginación del catálogo">
+          <?php if ($paginaCatalogo > 1): ?>
+            <a class="page-btn nav-btn" aria-label="Página anterior" href="?<?= $escaparCatalogo(http_build_query(array_merge($_GET, ['page' => $paginaCatalogo - 1]))) ?>"><i class="fa-solid fa-chevron-left"></i></a>
+          <?php else: ?><span class="page-btn nav-btn" aria-disabled="true"><i class="fa-solid fa-chevron-left"></i></span><?php endif; ?>
+          <?php for ($paginaNumero = max(1, $paginaCatalogo - 2); $paginaNumero <= min($paginasCatalogo, $paginaCatalogo + 2); $paginaNumero++): ?>
+            <?php if ($paginaNumero === $paginaCatalogo): ?><span class="page-btn active" aria-current="page"><?= $paginaNumero ?></span><?php else: ?><a class="page-btn" href="?<?= $escaparCatalogo(http_build_query(array_merge($_GET, ['page' => $paginaNumero]))) ?>"><?= $paginaNumero ?></a><?php endif; ?>
+          <?php endfor; ?>
+          <?php if ($paginaCatalogo < $paginasCatalogo): ?>
+            <a class="page-btn nav-btn" aria-label="Página siguiente" href="?<?= $escaparCatalogo(http_build_query(array_merge($_GET, ['page' => $paginaCatalogo + 1]))) ?>"><i class="fa-solid fa-chevron-right"></i></a>
+          <?php else: ?><span class="page-btn nav-btn" aria-disabled="true"><i class="fa-solid fa-chevron-right"></i></span><?php endif; ?>
+        </nav>
       </section>
 
     </div>
@@ -421,7 +393,8 @@ $nombreUsuario = $monpetNombreUsuario;
   <!-- ========================================== -->
   <!-- PIE DE PÁGINA (FOOTER)                    -->
   <!-- ========================================== -->
-  <script src="../js/script_catalogo_mascotas.js" defer></script>
+  <script src="../js/script_catalogo_mascotas.js?v=20261130-ficha" defer></script>
+  <script src="../js/favoritos_mascotas.js" defer></script>
 <?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
 
   <!-- Script JS al final para no bloquear la carga visual -->

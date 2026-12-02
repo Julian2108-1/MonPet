@@ -17,6 +17,50 @@ if ($monpetNombrePerfil !== 'Mi cuenta') {
         : strtoupper($monpetLetraPerfil);
 }
 $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+require_once __DIR__ . '/../db/conexion.php';
+require_once __DIR__ . '/../includes/mascotas_vista.php';
+$documentoReporteDetalle = trim((string) ($_SESSION['documento_usuario'] ?? ''));
+$idReporteDetalle = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$reporteDetalle = null;
+$fotosReporteDetalle = [];
+$mensajeReporteDetalle = '';
+$errorReporteDetalle = false;
+if ($idReporteDetalle === false || $idReporteDetalle === null) {
+    http_response_code(400);
+    $mensajeReporteDetalle = 'El identificador de reporte no es válido.';
+} else {
+    try {
+        $consultaDetalleReporte = $conexion->prepare('SELECT reporte_id, tipo_reporte, estado, titulo, descripcion, especie, raza, color, fecha_reporte, foto, ubicacion, direccion_privada, latitud, longitud, documento_usuario, publicar_contacto, nombre_contacto, telefono_contacto, correo_contacto, medio_contacto, fecha_creacion, fecha_actualizacion FROM reporte WHERE reporte_id = ? LIMIT 1');
+        $consultaDetalleReporte->bind_param('i', $idReporteDetalle);
+        $consultaDetalleReporte->execute();
+        $consultaDetalleReporte->bind_result($idDB, $tipoDB, $estadoDB, $tituloDB, $descripcionDB, $especieDB, $razaDB, $colorDB, $fechaDB, $fotoDB, $ubicacionDB, $direccionDB, $latitudDB, $longitudDB, $documentoDB, $publicarDB, $nombreContactoDB, $telefonoContactoDB, $correoContactoDB, $medioContactoDB, $creadoDB, $actualizadoDB);
+        if ($consultaDetalleReporte->fetch()) {
+            $reporteDetalle = ['id' => (int) $idDB, 'tipo' => $tipoDB, 'estado' => $estadoDB, 'titulo' => $tituloDB, 'descripcion' => $descripcionDB, 'especie' => $especieDB, 'raza' => $razaDB, 'color' => $colorDB, 'fecha' => $fechaDB, 'foto' => $fotoDB, 'ubicacion' => $ubicacionDB, 'direccion' => $direccionDB, 'latitud' => $latitudDB, 'longitud' => $longitudDB, 'documento' => $documentoDB, 'publicar_contacto' => (bool) $publicarDB, 'nombre_contacto' => $nombreContactoDB, 'telefono_contacto' => $telefonoContactoDB, 'correo_contacto' => $correoContactoDB, 'medio_contacto' => $medioContactoDB, 'creado' => $creadoDB, 'actualizado' => $actualizadoDB];
+        }
+        $consultaDetalleReporte->close();
+        if ($reporteDetalle) {
+            $consultaFotosReporte = $conexion->prepare('SELECT ruta_foto FROM reporte_foto WHERE reporte_id = ? ORDER BY reporte_foto_id');
+            $consultaFotosReporte->bind_param('i', $idReporteDetalle);
+            $consultaFotosReporte->execute();
+            $consultaFotosReporte->bind_result($rutaFotoReporte);
+            while ($consultaFotosReporte->fetch()) $fotosReporteDetalle[] = (string) $rutaFotoReporte;
+            $consultaFotosReporte->close();
+            if (!empty($reporteDetalle['foto'])) array_unshift($fotosReporteDetalle, (string) $reporteDetalle['foto']);
+            $fotosReporteDetalle = array_values(array_unique($fotosReporteDetalle));
+        } else {
+            http_response_code(404);
+            $mensajeReporteDetalle = 'No encontramos ese reporte.';
+        }
+    } catch (Throwable $error) {
+        error_log('MonPet detalle de reporte: ' . $error->getMessage());
+        http_response_code(500);
+        $errorReporteDetalle = true;
+        $mensajeReporteDetalle = 'No fue posible cargar este reporte en este momento.';
+    }
+}
+$esPropietarioReporteDetalle = $reporteDetalle !== null && $documentoReporteDetalle !== '' && hash_equals((string) $reporteDetalle['documento'], $documentoReporteDetalle);
+$puedeVerContactoReporteDetalle = $reporteDetalle !== null && ($esPropietarioReporteDetalle || $reporteDetalle['publicar_contacto']);
+$ubicacionMostrarReporteDetalle = $reporteDetalle ? ($esPropietarioReporteDetalle && trim((string) $reporteDetalle['direccion']) !== '' ? $reporteDetalle['direccion'] : $reporteDetalle['ubicacion']) : '';
 ?>
 
 <!DOCTYPE html>
@@ -63,274 +107,126 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
 </header>
 
     <main class="contenido-detalle-reporte">
-            <div class="migas-pan-reportes">
-                <a href="../index.php"><i class="fa-solid fa-house"></i>Inicio</a>
-                <i class="fa-solid fa-chevron-right separador-miga-reportes"></i>
-                <a href="configuracion.php">Mi cuenta</a>
-                <i class="fa-solid fa-chevron-right separador-miga-reportes"></i>
-                <a href="../paginas/perfil_usuario_reportes.php">Mis Reportes</a>
-                <i class="fa-solid fa-chevron-right separador-miga-reportes"></i>
-                <span>Detalles del reporte</span>
-            </div>
+  <div class="migas-pan-reportes">
+    <a href="../index.php"><i class="fa-solid fa-house"></i>Inicio</a>
+    <i class="fa-solid fa-chevron-right separador-miga-reportes"></i>
+    <?php if ($esPropietarioReporteDetalle): ?>
+      <a href="perfil_usuario_reportes.php">Mis reportes</a>
+    <?php else: ?>
+      <a href="reportes_comunidad.php">Reportes Comunidad</a>
+    <?php endif; ?>
+    <i class="fa-solid fa-chevron-right separador-miga-reportes"></i>
+    <span>Detalle del reporte</span>
+  </div>
 
-        <section class="encabezado-reporte">
-            <div class="titulo-reporte-contenedor">
-                <div class="icono-titulo-reporte">
-                    <i class="fa-solid fa-flag"></i>
-                </div>
+  <?php if (!$reporteDetalle): ?>
+    <section class="encabezado-reporte"><div class="titulo-reporte-contenedor"><div class="icono-titulo-reporte"><i class="fa-solid fa-flag"></i></div><div><h1>Detalle del reporte</h1><p role="status"><?= $monpetEscaparPerfil($mensajeReporteDetalle) ?></p></div></div><a href="reportes_comunidad.php" class="boton-volver-reportes"><i class="fa-solid fa-arrow-left"></i> Volver a reportes</a></section>
+  <?php else: ?>
+    <?php
+      $fechaIncidenteDetalle = strtotime((string) ($reporteDetalle['fecha'] ?: $reporteDetalle['creado']));
+      $fechaCreacionDetalle = strtotime((string) $reporteDetalle['creado']);
+      $fechaActualizacionDetalle = strtotime((string) $reporteDetalle['actualizado']);
+      $estadoDetalleNormalizado = strtolower(trim((string) $reporteDetalle['estado']));
+      $estadoDetalleNormalizado = strtr($estadoDetalleNormalizado, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+      $iconoEstadoDetalle = strpos($estadoDetalleNormalizado, 'resuelt') !== false ? 'fa-circle-check' : (strpos($estadoDetalleNormalizado, 'cerrad') !== false ? 'fa-lock' : 'fa-arrows-rotate');
+      $fotoPrincipalReporte = $fotosReporteDetalle ? monpetUrlFotoMascota($fotosReporteDetalle[0], '../') : null;
+      $detallesMascotaReporte = array_filter([
+        trim((string) $reporteDetalle['especie']),
+        trim((string) $reporteDetalle['raza']),
+        trim((string) $reporteDetalle['color']),
+      ]);
+    ?>
+    <section class="encabezado-reporte">
+      <div class="titulo-reporte-contenedor"><div class="icono-titulo-reporte"><i class="fa-solid fa-flag"></i></div><div><h1><?= $monpetEscaparPerfil($reporteDetalle['titulo']) ?></h1><p>ID del reporte: <strong>#<?= (int) $reporteDetalle['id'] ?></strong></p></div></div>
+      <a href="<?= $esPropietarioReporteDetalle ? 'perfil_usuario_reportes.php' : 'reportes_comunidad.php' ?>" class="boton-volver-reportes"><i class="fa-solid fa-arrow-left"></i> Volver a reportes</a>
+    </section>
 
-                <div>
-                    <h1>Detalle del reporte</h1>
-                    <p>ID del reporte: <strong>#RPT-2026-0157</strong>
-                    </p>
-                </div>
-            </div>
+    <section class="tarjeta-resumen-reporte">
+      <div class="bloque-estado-reporte">
+        <span class="titulo-pequeno-reporte">Estado actual</span>
+        <div class="estado-reporte-proceso"><i class="fa-solid <?= $iconoEstadoDetalle ?>"></i><span><?= $monpetEscaparPerfil($reporteDetalle['estado'] ?: 'Pendiente') ?></span></div>
+        <p><?= $monpetEscaparPerfil($reporteDetalle['titulo']) ?></p>
+        <small>Consulta aquí la información registrada por el usuario.</small>
+      </div>
+      <div class="separador-resumen-reporte"></div>
+      <div class="bloque-fecha-reporte">
+        <div class="dato-fecha-reporte"><div class="icono-fecha-reporte"><i class="fa-regular fa-calendar"></i></div><div><span>Fecha del reporte</span><strong><?= $fechaIncidenteDetalle !== false ? $monpetEscaparPerfil(date('d/m/Y H:i', $fechaIncidenteDetalle)) : 'No registrada' ?></strong></div></div>
+        <div class="dato-fecha-reporte"><div class="icono-fecha-reporte"><i class="fa-solid fa-arrows-rotate"></i></div><div><span>Última actualización</span><strong><?= $fechaActualizacionDetalle !== false ? $monpetEscaparPerfil(date('d/m/Y H:i', $fechaActualizacionDetalle)) : 'No registrada' ?></strong></div></div>
+      </div>
+      <div class="icono-escudo-reporte"><i class="fa-solid fa-shield-halved"></i></div>
+    </section>
 
-            <a href="../paginas/perfil_usuario_reportes.php" class="boton-volver-reportes"><i class="fa-solid fa-arrow-left"></i> Volver a Reportes</a>
-        </section>
+    <section class="fila-informacion-reporte">
+      <article class="tarjeta-mascota-reporte">
+        <div class="titulo-seccion-tarjeta"><span>Información del animal</span></div>
+        <div class="contenido-mascota-reporte">
+          <div class="contenedor-imagen-mascota-reporte">
+            <?php if ($fotoPrincipalReporte): ?><img src="<?= $monpetEscaparPerfil($fotoPrincipalReporte) ?>" alt="Foto adjunta al reporte"><?php else: ?><span role="img" aria-label="Reporte sin fotografía"><i class="fa-solid fa-paw"></i></span><?php endif; ?>
+          </div>
+          <div class="datos-mascota-reporte">
+            <h2><?= $monpetEscaparPerfil($reporteDetalle['titulo']) ?></h2>
+            <?php if ($detallesMascotaReporte): ?><p><?= $monpetEscaparPerfil(implode(' · ', $detallesMascotaReporte)) ?></p><?php endif; ?>
+            <span class="etiqueta-mascota-perdida"><?= $monpetEscaparPerfil($reporteDetalle['tipo']) ?></span>
+          </div>
+        </div>
+      </article>
+      <article class="tarjeta-ubicacion-reporte">
+        <div class="titulo-seccion-tarjeta"><span><i class="fa-solid fa-location-dot"></i> Ubicación del incidente</span></div>
+        <div class="direccion-incidente"><p><?= $monpetEscaparPerfil($ubicacionMostrarReporteDetalle ?: 'Ubicación no registrada') ?></p></div>
+        <?php if ($esPropietarioReporteDetalle && $reporteDetalle['latitud'] !== null && $reporteDetalle['longitud'] !== null): ?>
+          <p><?= $monpetEscaparPerfil((string) $reporteDetalle['latitud']) ?>, <?= $monpetEscaparPerfil((string) $reporteDetalle['longitud']) ?></p>
+        <?php endif; ?>
+      </article>
+    </section>
 
-        <section class="tarjeta-resumen-reporte">
-            <div class="bloque-estado-reporte">
-                <span class="titulo-pequeno-reporte">Estado actual</span>
+    <section class="tarjeta-descripcion-detalles">
+      <div class="bloque-descripcion-reporte"><h3>Descripción del reporte</h3><p><?= nl2br($monpetEscaparPerfil($reporteDetalle['descripcion'])) ?></p></div>
+      <div class="separador-descripcion-detalles"></div>
+      <div class="bloque-detalles-reporte">
+        <h3>Detalles del reporte</h3>
+        <div class="lista-detalles-reporte">
+          <div class="dato-detalle"><i class="fa-solid fa-file-lines"></i><span>Tipo de reporte</span><strong><?= $monpetEscaparPerfil($reporteDetalle['tipo']) ?></strong></div>
+          <div class="dato-detalle"><i class="fa-regular fa-calendar"></i><span>Fecha del incidente</span><strong><?= $fechaIncidenteDetalle !== false ? $monpetEscaparPerfil(date('d/m/Y', $fechaIncidenteDetalle)) : 'No registrada' ?></strong></div>
+          <div class="dato-detalle"><i class="fa-solid fa-user"></i><span>Reportado por</span><strong><?= $esPropietarioReporteDetalle ? 'Tú' : 'Usuario de MonPet' ?></strong></div>
+          <div class="dato-detalle"><i class="fa-solid fa-circle-check"></i><span>Estado actual</span><strong class="texto-estado-detalle"><?= $monpetEscaparPerfil($reporteDetalle['estado'] ?: 'Pendiente') ?></strong></div>
+          <?php if ($puedeVerContactoReporteDetalle): ?>
+            <?php if ($reporteDetalle['nombre_contacto']): ?><div class="dato-detalle"><i class="fa-solid fa-user"></i><span>Contacto</span><strong><?= $monpetEscaparPerfil($reporteDetalle['nombre_contacto']) ?></strong></div><?php endif; ?>
+            <?php if ($reporteDetalle['telefono_contacto']): ?><div class="dato-detalle"><i class="fa-solid fa-phone"></i><span>Teléfono de contacto</span><strong><?= $monpetEscaparPerfil($reporteDetalle['telefono_contacto']) ?></strong></div><?php endif; ?>
+            <?php if ($reporteDetalle['correo_contacto']): ?><div class="dato-detalle"><i class="fa-regular fa-envelope"></i><span>Correo electrónico</span><strong><?= $monpetEscaparPerfil($reporteDetalle['correo_contacto']) ?></strong></div><?php endif; ?>
+            <?php if ($reporteDetalle['medio_contacto']): ?><div class="dato-detalle"><i class="fa-regular fa-comment"></i><span>Método de contacto preferido</span><strong><?= $monpetEscaparPerfil($reporteDetalle['medio_contacto']) ?></strong></div><?php endif; ?>
+          <?php else: ?>
+            <p role="status">El autor no autorizó publicar sus datos de contacto.</p>
+          <?php endif; ?>
+        </div>
+      </div>
+    </section>
 
-                <div class="estado-reporte-proceso">
-                    <i class="fa-solid fa-arrows-rotate"></i>
-                    <span>En proceso</span>
-                </div>
-                <p>Nuestro equipo está investigando el caso.</p>
-                <small>Te notificaremos por correo cuando haya novedades.</small>
-            </div>
+    <section class="tarjeta-imagenes-reporte">
+      <div class="encabezado-imagenes-reporte"><h3>Imágenes adjuntas</h3></div>
+      <div class="contenido-imagenes-reporte">
+        <div class="galeria-imagenes-reporte">
+          <?php foreach ($fotosReporteDetalle as $fotoReporte): ?>
+            <?php $fotoReporteUrl = monpetUrlFotoMascota($fotoReporte, '../'); ?>
+            <?php if ($fotoReporteUrl): ?><div class="imagen-adjunta-reporte"><img src="<?= $monpetEscaparPerfil($fotoReporteUrl) ?>" alt="Imagen adjunta al reporte"></div><?php endif; ?>
+          <?php endforeach; ?>
+          <?php if (!$fotosReporteDetalle): ?><p role="status">Este reporte no tiene fotografías adjuntas.</p><?php endif; ?>
+        </div>
+      </div>
+    </section>
 
-            <div class="separador-resumen-reporte"></div>
-            <div class="bloque-fecha-reporte">
-                <div class="dato-fecha-reporte">
-                    <div class="icono-fecha-reporte">
-                        <i class="fa-regular fa-calendar"></i>
-                    </div>
-
-                    <div>
-                        <span>Fecha del reporte</span>
-                        <strong>25 de julio de 2026 - 06:15 p. m.</strong>
-                    </div>
-                </div>
-
-                <div class="dato-fecha-reporte">
-                    <div class="icono-fecha-reporte">
-                        <i class="fa-solid fa-arrows-rotate"></i>
-                    </div>
-                    <div>
-                        <span>Última actualización</span>
-                        <strong>27 de julio de 2026 - 09:40 a. m.</strong>
-                    </div>
-                </div>
-            </div>
-
-            <div class="icono-escudo-reporte">
-                <i class="fa-solid fa-shield-halved"></i>
-            </div>
-        </section>
-
-        <section class="fila-informacion-reporte">
-            <!-- MASCOTA -->
-            <article class="tarjeta-mascota-reporte">
-                <div class="titulo-seccion-tarjeta">
-                    <span>Mascota reportada</span>
-                </div>
-
-                <div class="contenido-mascota-reporte">
-                    <div class="contenedor-imagen-mascota-reporte">
-                        <img src="../img/buddy.jpg" alt="Buddy, Labrador Retriever">
-                    </div>
-
-                    <div class="datos-mascota-reporte">
-                        <h2>Buddy <i class="fa-solid fa-circle-check"></i></h2>
-                        <p>Labrador Retriever</p>
-
-                        <ul>
-                            <li><i class="fa-solid fa-cake-candles"></i> 2 años</li>
-                            <li><i class="fa-solid fa-dog"></i> Grande</li>
-                            <li><i class="fa-solid fa-palette"></i> Dorado</li>
-                            <li><i class="fa-solid fa-paw"></i> Collar azul</li>
-                        </ul>
-
-                        <span class="etiqueta-mascota-perdida">
-                            Mascota perdida
-                        </span>
-                    </div>
-                </div>
-            </article>
-
-            <!-- UBICACIÓN -->
-            <article class="tarjeta-ubicacion-reporte">
-                <div class="titulo-seccion-tarjeta">
-                    <span><i class="fa-solid fa-location-dot"></i> Ubicación del incidente</span>
-                </div>
-
-                <div class="direccion-incidente">
-                </div>
-
-                <!-- MAPA VISUAL -->
-                <div class="mapa-reporte">
-                </div>
-
-                <a href="no_disponible.php?seccion=mapa-reporte" class="enlace-google-maps">
-                    <i class="fa-solid fa-location-arrow"></i>
-                    Ver en Google Maps
-                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                </a>
-            </article>
-        </section>
-
-        <section class="tarjeta-descripcion-detalles">
-            <!-- DESCRIPCIÓN -->
-            <div class="bloque-descripcion-reporte">
-                <h3>Descripción del reporte</h3>
-                <p>Se perdió el día 25 de julio en horas de la tarde mientras jugaba en el parque. <br>Es muy amigable y responde al nombre de Buddy.
-                Si lo has visto o lo tienes, por favor contáctame.</p>
-            </div>
-
-            <div class="separador-descripcion-detalles"></div>
-            <!-- DETALLES -->
-            <div class="bloque-detalles-reporte">
-                <h3>Detalles del reporte</h3>
-
-                <div class="lista-detalles-reporte">
-                    <div class="dato-detalle">
-                        <i class="fa-solid fa-file-lines"></i>
-                        <span>Tipo de reporte</span>
-                        <strong>Mascota perdida</strong>
-                    </div>
-
-                    <div class="dato-detalle">
-                        <i class="fa-regular fa-calendar"></i>
-                        <span>Fecha y hora del incidente</span>
-                        <strong>25 de julio de 2026 - 04:45 p. m.</strong>
-                    </div>
-
-                    <div class="dato-detalle">
-                        <i class="fa-solid fa-user"></i>
-                        <span>Reportado por</span>
-                        <strong>Laura García</strong>
-                    </div>
-
-                    <div class="dato-detalle">
-                        <i class="fa-solid fa-phone"></i>
-                        <span>Teléfono de contacto</span>
-                        <strong>+57 300 123 4567</strong>
-                    </div>
-
-                    <div class="dato-detalle">
-                        <i class="fa-regular fa-envelope"></i>
-                        <span>Correo electrónico</span>
-                        <strong>laura.garcia@gmail.com</strong>
-                    </div>
-
-                    <div class="dato-detalle">
-                        <i class="fa-brands fa-whatsapp"></i>
-                        <span>Método de contacto preferido</span>
-                        <strong>WhatsApp</strong>
-                    </div>
-
-                    <div class="dato-detalle">
-                        <i class="fa-solid fa-circle-check"></i>
-                        <span>Estado actual</span>
-                        <strong class="texto-estado-detalle">En proceso</strong>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-
-        <section class="tarjeta-imagenes-reporte">
-            <div class="encabezado-imagenes-reporte">
-                <h3>Imágenes adjuntas</h3>
-            </div>
-
-            <div class="contenido-imagenes-reporte">
-                <div class="galeria-imagenes-reporte">
-                    <div class="imagen-adjunta-reporte">
-                        <img src="../img/buddy-1.jpg" alt="Buddy perdido">
-                    </div>
-
-                    <div class="imagen-adjunta-reporte">
-                        <img src="../img/buddy-2.jpg" alt="Buddy jugando">
-                    </div>
-
-                    <div class="imagen-adjunta-reporte">
-                        <img src="../img/buddy-3.jpg" alt="Buddy sentado">
-                    </div>
-
-                    <div class="imagen-adjunta-reporte">
-                        <img src="../img/buddy-4.jpg" alt="Buddy de cerca">
-                    </div>
-                </div>
-
-                <button class="boton-ver-imagenes">
-                    <i class="fa-regular fa-images"></i>
-                    <span>Ver todas<small>las imágenes (5)</small></span>
-                </button>
-            </div>
-        </section>
-
-        <section class="tarjeta-historial-reporte">
-            <h3>Historial del reporte</h3>
-
-            <div class="linea-tiempo-reporte">
-                <!-- EVENTO 1 -->
-                <div class="evento-historial-reporte">
-                    <div class="icono-evento-historial">
-                        <i class="fa-solid fa-check"></i>
-                    </div>
-                    <div class="contenido-evento-historial">
-                        <strong>Reporte creado</strong>
-                        <p>Has creado este reporte correctamente.</p>
-                    </div>
-                    <time>25 de julio de 2026 - 06:15 p. m.</time>
-                </div>
-
-                <!-- EVENTO 2 -->
-                <div class="evento-historial-reporte">
-                    <div class="icono-evento-historial">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </div>
-
-                    <div class="contenido-evento-historial">
-                        <strong>Reporte en revisión</strong>
-                        <p>Nuestro equipo está revisandola información proporcionada.</p>
-                    </div>
-                    <time>26 de julio de 2026 - 09:22 a. m.</time>
-                </div>
-
-                <!-- EVENTO 3 -->
-                <div class="evento-historial-reporte">
-                    <div class="icono-evento-historial">
-                        <i class="fa-solid fa-rotate"></i>
-                    </div>
-
-                    <div class="contenido-evento-historial">
-                        <strong>Actualización del estado</strong>
-                        <p>
-                            El estado del reporte ha cambiado a
-                            <span>En proceso</span>.
-                        </p>
-                    </div>
-                    <time>27 de julio de 2026 - 09:40 a. m.</time>
-                </div>
-            </div>
-        </section>
-
-        <section class="tarjeta-cancelar-reporte">
-            <div>
-                <h3>¿Deseas cancelar este reporte?</h3>
-                <p>Si ya no es necesario, puedes cerrar este reporte.Ten en cuenta que no podrás reabrirlo después.</p>
-            </div>
-
-            <button class="boton-cancelar-reporte">
-                <i class="fa-regular fa-trash-can"></i>
-                Cancelar reporte
-            </button>
-        </section>
-    </main>
+    <section class="tarjeta-historial-reporte">
+      <h3>Historial del reporte</h3>
+      <div class="linea-tiempo-reporte">
+        <div class="evento-historial-reporte">
+          <div class="icono-evento-historial"><i class="fa-solid fa-check"></i></div>
+          <div class="contenido-evento-historial"><strong>Reporte creado</strong><p>Este es el registro de creación disponible.</p></div>
+          <time<?= $fechaCreacionDetalle !== false ? ' datetime="' . $monpetEscaparPerfil(date(DATE_ATOM, $fechaCreacionDetalle)) . '"' : '' ?>><?= $fechaCreacionDetalle !== false ? $monpetEscaparPerfil(date('d/m/Y H:i', $fechaCreacionDetalle)) : 'Fecha no disponible' ?></time>
+        </div>
+      </div>
+      <p role="note">La base de datos no conserva un historial de cambios del reporte.</p>
+    </section>
+  <?php endif; ?>
+</main>
 
 <?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
 

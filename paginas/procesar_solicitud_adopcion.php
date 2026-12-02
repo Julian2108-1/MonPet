@@ -229,6 +229,15 @@ try {
     $mascota->store_result();
     $disponible = $mascota->num_rows === 1;
     $mascota->close();
+    if (!$disponible) throw new RuntimeException('Esta mascota ya no aparece disponible para adopciÃ³n.');
+
+    $duplicada = $conexion->prepare("SELECT soli_adopcion_id FROM solicitud_adopcion WHERE documento_usuario = ? AND mascota_id = ? AND (LOWER(estado) IN ('pendiente', 'en proceso') OR LOWER(estado) LIKE 'en revi%') LIMIT 1");
+    $duplicada->bind_param('si', $documentoSesion, $idMascota);
+    $duplicada->execute();
+    $duplicada->store_result();
+    $yaSolicitoMascota = $duplicada->num_rows > 0;
+    $duplicada->close();
+    if ($yaSolicitoMascota) throw new RuntimeException('Ya tienes una solicitud activa para esta mascota.');
     if (!$disponible) throw new RuntimeException('Esta mascota ya no aparece disponible para adopción.');
 
     $vivienda = $conexion->prepare('SELECT tipo_vivienda_id FROM tipo_vivienda WHERE tipo_vivienda_id = ? LIMIT 1');
@@ -247,10 +256,15 @@ try {
     $insertar = $conexion->prepare('INSERT INTO solicitud_adopcion
         (documento_usuario, comuna, sector, direccion, tipo_vivienda_id, sustento_economico, observaciones, mascota_id,
          convivientes, redes_sociales, hay_alergias_o_bebes, convivencia_confirmada, tenencia_vivienda,
-         autorizacion_mascotas, acuerdo_familiar, hay_ninos, edades_ninos, espacios_adecuados, descripcion_espacio_seguro)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+         autorizacion_mascotas, acuerdo_familiar, hay_ninos, edades_ninos, espacios_adecuados, descripcion_espacio_seguro,
+         acepta_terminos, acepta_privacidad, fecha_aceptacion)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     $observaciones = '';
-    $insertar->bind_param('ssssississiisiiisis', $documentoSesion, $comuna, $barrio, $direccion, $tipoVivienda, $motivacion, $observaciones, $idMascota, $convivientes, $redes, $alergias, $convivencia, $tenencia, $autorizacion, $acuerdo, $hayNinos, $edades, $espacios, $descripcionEspacio);
+    $aceptaTerminos = 1;
+    $aceptaPrivacidad = 1;
+    $fechaAceptacion = (new DateTimeImmutable('now', new DateTimeZone('America/Bogota')))->format('Y-m-d H:i:s');
+    $tiposInsercion = 'ssssississiisiiisis' . 'iis';
+    $insertar->bind_param($tiposInsercion, $documentoSesion, $comuna, $barrio, $direccion, $tipoVivienda, $motivacion, $observaciones, $idMascota, $convivientes, $redes, $alergias, $convivencia, $tenencia, $autorizacion, $acuerdo, $hayNinos, $edades, $espacios, $descripcionEspacio, $aceptaTerminos, $aceptaPrivacidad, $fechaAceptacion);
     $insertar->execute();
     $idSolicitud = (int) $conexion->insert_id;
     $insertar->close();

@@ -56,7 +56,7 @@ if ($idFicha === false || $idFicha === null) {
 } else {
     try {
         $consultaMascota = $conexion->prepare(
-            'SELECT m.mascota_id, m.nombre, m.descripcion, m.altura, m.longitud, m.tamano,
+            'SELECT m.mascota_id, m.nombre, m.genero, m.descripcion, m.altura, m.longitud, m.tamano,
                     m.color, m.foto, m.pelaje, m.fecha_nacimiento, m.fecha_ingreso, m.estado,
                     r.nombre AS raza, e.nombre AS especie, ref.nombre AS nombre_refugio,
                     ref.ciudad AS ciudad_refugio
@@ -72,6 +72,7 @@ if ($idFicha === false || $idFicha === null) {
         $consultaMascota->bind_result(
             $idMascotaFila,
             $nombreMascotaFila,
+            $generoMascotaFila,
             $descripcionMascotaFila,
             $alturaMascotaFila,
             $longitudMascotaFila,
@@ -91,6 +92,7 @@ if ($idFicha === false || $idFicha === null) {
             $mascotaActual = [
                 'mascota_id' => (int) $idMascotaFila,
                 'nombre' => $nombreMascotaFila,
+                'genero' => $generoMascotaFila,
                 'descripcion' => $descripcionMascotaFila,
                 'altura' => $alturaMascotaFila,
                 'longitud' => $longitudMascotaFila,
@@ -167,6 +169,7 @@ if ($mascotaActual) {
 }
 
 $nombreMascota = trim((string) ($mascotaActual['nombre'] ?? ''));
+$generoMascota = trim((string) ($mascotaActual['genero'] ?? '')) ?: 'No registrado';
 $estadoMascota = trim((string) ($mascotaActual['estado'] ?? '')) ?: 'Estado no registrado';
 $puedeSolicitar = strtolower($estadoMascota) === 'disponible';
 $fotoMascota = $mascotaActual ? monpetUrlFotoMascota((string) ($mascotaActual['foto'] ?? ''), '../') : null;
@@ -204,7 +207,9 @@ $estadoFavoritoFicha = $mascotaActual
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-favoritos" content="<?= $escaparFicha($_SESSION['csrf_token_favoritos'] ?? '') ?>">
-    <title><?= $nombreMascota !== '' ? mascota_info_e($nombreMascota) . ' | Información de mascota | MonPet' : 'Ficha de mascota | MonPet' ?></title>
+    <title>
+        <?= $nombreMascota !== '' ? mascota_info_e($nombreMascota) . ' | Información de mascota | MonPet' : 'Ficha de mascota | MonPet' ?>
+    </title>
 
     <link rel="stylesheet" href="../css/estilo_informacion_mascota.css?v=20261128-menu-footer">
     <link rel="stylesheet" href="../css/componentes_compartidos.css">
@@ -216,29 +221,33 @@ $estadoFavoritoFicha = $mascotaActual
 
 <body>
     <header>
-    <div class="contenedor-logo">
-        <a href="../index.php" aria-label="Ir al inicio de MonPet">
-            <div class="icono-logo"><i class="fa-solid fa-paw" aria-hidden="true"></i></div>
-            <div class="texto-logo">
-                <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
-                <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart" aria-hidden="true"></i></p>
-            </div>
-        </a>
-    </div>
-    <?php
+        <div class="contenedor-logo">
+            <a href="../index.php" aria-label="Ir al inicio de MonPet">
+                <div class="icono-logo"><i class="fa-solid fa-paw" aria-hidden="true"></i></div>
+                <div class="texto-logo">
+                    <h1><span class="texto-titulo-1">Mon</span><span class="texto-titulo-2">Pet</span></h1>
+                    <p class="slogan-banner">Amor que cambia vidas <i class="fa-solid fa-heart" aria-hidden="true"></i>
+                    </p>
+                </div>
+            </a>
+        </div>
+        <?php
         $monpetVisitanteAccionesComoBotones = true;
         require __DIR__ . '/../includes/menu_horizontal.php';
         unset($monpetVisitanteAccionesComoBotones);
         ?>
-    <?php require __DIR__ . '/../includes/acciones_usuario.php'; ?>
-</header>
+        <?php require __DIR__ . '/../includes/acciones_usuario.php'; ?>
+    </header>
 
 
     <main class="contenedor">
         <?php if (!$mascotaActual): ?>
             <section class="encabezado-pagina">
-                <nav class="migas-pan" aria-label="Migas de pan"><a href="../index.php"><i class="fa-solid fa-house"></i> Inicio</a><i class="fa-solid fa-chevron-right separador-miga"></i><a href="../index.php#mascotas">Adopción</a></nav>
-                <div class="boton-volver"><a href="../index.php#mascotas" class="boton-borde"><i class="fa-solid fa-arrow-left"></i> Volver al catálogo</a></div>
+                <nav class="migas-pan" aria-label="Migas de pan"><a href="../index.php"><i class="fa-solid fa-house"></i>
+                        Inicio</a><i class="fa-solid fa-chevron-right separador-miga"></i><a
+                        href="../index.php#mascotas">Adopción</a></nav>
+                <div class="boton-volver"><a href="../index.php#mascotas" class="boton-borde"><i
+                            class="fa-solid fa-arrow-left"></i> Volver al catálogo</a></div>
             </section>
             <section class="caja-blanca estado-sin-mascota" role="<?= $errorConsultaFicha ? 'alert' : 'status' ?>">
                 <h1><?= $errorConsultaFicha ? 'No pudimos cargar la ficha' : 'Mascota no encontrada' ?></h1>
@@ -246,289 +255,316 @@ $estadoFavoritoFicha = $mascotaActual
                 <a class="boton-morado" href="../index.php#mascotas">Ver mascotas disponibles</a>
             </section>
         <?php else: ?>
-        <section class="encabezado-pagina">
+            <section class="encabezado-pagina">
 
-            <nav class="migas-pan" aria-label="Migas de pan">
-                <a href="../index.php">
-                    <i class="fa-solid fa-house"></i>
-                    Inicio
-                </a>
+                <nav class="migas-pan" aria-label="Migas de pan">
+                    <a href="../index.php">
+                        <i class="fa-solid fa-house"></i>
+                        Inicio
+                    </a>
 
-                <i class="fa-solid fa-chevron-right separador-miga"></i>
+                    <i class="fa-solid fa-chevron-right separador-miga"></i>
 
-                <a href="../index.php#mascotas">Adopción</a>
+                    <a href="../index.php#mascotas">Adopción</a>
 
-                <i class="fa-solid fa-chevron-right separador-miga"></i>
+                    <i class="fa-solid fa-chevron-right separador-miga"></i>
 
-                <span>Información de mascota</span>
-            </nav>
+                    <span>Información de mascota</span>
+                </nav>
 
-            <div class="boton-volver">
-                <a href="../index.php#mascotas" class="boton-borde">
-                    <i class="fa-solid fa-arrow-left"></i>
-                    Volver a la lista
-                </a>
-            </div>
-
-        </section>
-
-        <section class="seccion-principal">
-            <div class="columna-izq">
-
-                <!-- GALERÍA -->
-                <div class="galeria">
-
-                    <div class="foto-principal">
-
-                        <span class="etiqueta-estado<?= $puedeSolicitar ? '' : ' estado-no-disponible' ?>">
-                            <i class="fa-solid fa-circle"></i>
-                            <?= mascota_info_e($estadoMascota) ?>
-                        </span>
-
-                        <button class="boton-favorito" type="button" data-favorito-mascota data-mascota-id="<?= (int) $mascotaActual['mascota_id'] ?>" data-marcado="<?= $estadoFavoritoFicha['marcado'] ? '1' : '0' ?>" data-cantidad="<?= (int) $estadoFavoritoFicha['cantidad'] ?>" data-autenticado="<?= $documentoUsuarioFicha !== '' ? '1' : '0' ?>" aria-pressed="<?= $estadoFavoritoFicha['marcado'] ? 'true' : 'false' ?>" aria-label="Agregar <?= mascota_info_e($nombreMascota) ?> a favoritos">
-                            <i class="fa-regular fa-heart" aria-hidden="true"></i>
-                            <span data-conteo-favorito><?= (int) $estadoFavoritoFicha['cantidad'] ?></span>
-                        </button>
-
-                        <?php if ($fotoMascota): ?><img src="<?= mascota_info_e($fotoMascota) ?>" alt="Foto de <?= mascota_info_e($nombreMascota) ?>"><?php else: ?><div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
-                    </div>
-
-                    <div class="miniaturas">
-                        <button class="miniatura activa" type="button" aria-label="Foto de <?= mascota_info_e($nombreMascota) ?>">
-                            <?php if ($fotoMascota): ?><img src="<?= mascota_info_e($fotoMascota) ?>" alt="Foto de <?= mascota_info_e($nombreMascota) ?>"><?php else: ?><div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
-                        </button>
-                    </div>
+                <div class="boton-volver">
+                    <a href="../index.php#mascotas" class="boton-borde">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        Volver a la lista
+                    </a>
                 </div>
 
-                <div class="caja-blanca info-salud">
+            </section>
 
-                    <div class="titulo-seccion-caja">
-                        <h3>Datos registrados</h3>
+            <section class="seccion-principal">
+                <div class="columna-izq">
+
+                    <!-- GALERÍA -->
+                    <div class="galeria">
+
+                        <div class="foto-principal">
+
+                            <span class="etiqueta-estado<?= $puedeSolicitar ? '' : ' estado-no-disponible' ?>">
+                                <i class="fa-solid fa-circle"></i>
+                                <?= mascota_info_e($estadoMascota) ?>
+                            </span>
+
+                            <button class="boton-favorito" type="button" data-favorito-mascota
+                                data-mascota-id="<?= (int) $mascotaActual['mascota_id'] ?>"
+                                data-marcado="<?= $estadoFavoritoFicha['marcado'] ? '1' : '0' ?>"
+                                data-cantidad="<?= (int) $estadoFavoritoFicha['cantidad'] ?>"
+                                data-autenticado="<?= $documentoUsuarioFicha !== '' ? '1' : '0' ?>"
+                                aria-pressed="<?= $estadoFavoritoFicha['marcado'] ? 'true' : 'false' ?>"
+                                aria-label="Agregar <?= mascota_info_e($nombreMascota) ?> a favoritos">
+                                <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                                <span data-conteo-favorito><?= (int) $estadoFavoritoFicha['cantidad'] ?></span>
+                            </button>
+
+                            <?php if ($fotoMascota): ?><img src="<?= mascota_info_e($fotoMascota) ?>"
+                                    alt="Foto de <?= mascota_info_e($nombreMascota) ?>"><?php else: ?>
+                                <div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i
+                                        class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
+                        </div>
+
+                        <div class="miniaturas">
+                            <button class="miniatura activa" type="button"
+                                aria-label="Foto de <?= mascota_info_e($nombreMascota) ?>">
+                                <?php if ($fotoMascota): ?><img src="<?= mascota_info_e($fotoMascota) ?>"
+                                        alt="Foto de <?= mascota_info_e($nombreMascota) ?>"><?php else: ?>
+                                    <div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i
+                                            class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
+                            </button>
+                        </div>
                     </div>
-                    <div class="rejilla-salud">
-                        <?php foreach ($atributosMascota as $atributo): ?>
-                            <div class="item-salud">
-                                <div class="icono-item-salud"><i class="fa-solid <?= mascota_info_e($atributo['icono']) ?>" aria-hidden="true"></i></div>
-                                <div class="contenido-item-salud">
-                                    <span><?= mascota_info_e($atributo['nombre']) ?></span>
-                                    <strong><?= mascota_info_e($atributo['valor']) ?></strong>
+
+                    <div class="caja-blanca info-salud">
+
+                        <div class="titulo-seccion-caja">
+                            <h3>Datos registrados</h3>
+                        </div>
+                        <div class="rejilla-salud">
+                            <?php foreach ($atributosMascota as $atributo): ?>
+                                <div class="item-salud">
+                                    <div class="icono-item-salud"><i class="fa-solid <?= mascota_info_e($atributo['icono']) ?>"
+                                            aria-hidden="true"></i></div>
+                                    <div class="contenido-item-salud">
+                                        <span><?= mascota_info_e($atributo['nombre']) ?></span>
+                                        <strong><?= mascota_info_e($atributo['valor']) ?></strong>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <div class="columna-der">
+
+                    <div class="caja-blanca detalles-perro">
+
+                        <!-- Encabezado mascota -->
+                        <div class="encabezado-perro">
+
+                            <div class="identidad-mascota">
+
+                                <!-- PHP: nombre -->
+                                <h1>
+                                    <?= mascota_info_e($nombreMascota) ?>
+                                </h1>
+
+                                <!-- Género y tamaño se muestran en líneas separadas debajo del nombre. -->
+                                <div class="subtitulo-ficha-mascota">
+                                    <div class="dato-principal-mascota">
+                                          <span class="separador-dato">•</span>
+                                        <i class="fa-solid fa-venus-mars" aria-hidden="true"></i>
+                                      
+                                        <span><?= mascota_info_e($generoMascota) ?></span>
+                                    </div>
+                                    <div class="dato-secundario-mascota">
+                                         <span class="separador-dato">•</span>
+                                        <i class="fa-solid fa-ruler-vertical" aria-hidden="true"></i>
+                                       
+                                        <span><?= mascota_info_e($tamanoMascota) ?></span>
+                                    </div>
+                                    <div class="datos-complementarios-mascota">
+                                          <span class="separador-dato">•</span>
+                                        <span><i class="fa-solid fa-paw" aria-hidden="true"></i>
+                                            <?= mascota_info_e($especieMascota) ?></span>
+                                    </div>
+                                    <div class="datos-complementarios-mascota">
+                                        <span class="separador-dato">•</span>
+                                        <span><i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                                            <?= mascota_info_e($edadMascota) ?></span>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <button class="btn-compartir" type="button" id="compartir-mascota">
+                                <i class="fa-solid fa-share-nodes"></i>
+                                Compartir
+                            </button>
+
+                        </div>
+
+
+
+                        <div class="rejilla-datos">
+
+                            <div class="caja-dato">
+                                <div class="icono-dato">
+                                    <i class="fa-solid fa-paw"></i>
+                                </div>
+                                <div class="contenido-dato">
+                                    <small>Raza</small>
+                                    <!-- PHP: raza -->
+                                    <strong><?= mascota_info_e($razaMascota) ?></strong>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
 
-            </div>
+                            <div class="caja-dato">
+                                <div class="icono-dato">
+                                    <i class="fa-solid fa-ruler-combined"></i>
+                                </div>
+                                <div class="contenido-dato">
+                                    <small>Tamaño</small>
+                                    <!-- PHP: tamaño / peso -->
+                                    <strong><?= mascota_info_e($tamanoMascota) ?></strong>
+                                    <span>Color: <?= mascota_info_e($mascotaActual['color'] ?? 'No registrado') ?></span>
+                                </div>
+                            </div>
 
-
-            <div class="columna-der">
-
-                <div class="caja-blanca detalles-perro">
-
-                    <!-- Encabezado mascota -->
-                    <div class="encabezado-perro">
-
-                        <div class="identidad-mascota">
-
-                            <!-- PHP: nombre -->
-                            <h1>
-                                <?= mascota_info_e($nombreMascota) ?>
-                            </h1>
-
-                            <!-- PHP: género, edad, tamaño -->
-                            <div class="subtitulo">
-                                <span>
-                                    <i class="fa-solid fa-location-dot"></i>
-                                    <?= mascota_info_e($especieMascota) ?>
-                                </span>
-                                <span class="separador-dato">•</span>
-                                <span>
+                            <div class="caja-dato">
+                                <div class="icono-dato">
                                     <i class="fa-regular fa-calendar"></i>
-                                    <?= mascota_info_e($edadMascota) ?>
-                                </span>
-                                <span class="separador-dato">•</span>
-                                <span>
-                                    <i class="fa-solid fa-ruler-vertical"></i>
-                                    <?= mascota_info_e($tamanoMascota) ?>
-                                </span>
+                                </div>
+                                <div class="contenido-dato">
+                                    <small>Edad</small>
+                                    <!-- PHP: edad -->
+                                    <strong><?= mascota_info_e($edadMascota) ?></strong>
+                                    <span><?= $mascotaActual['fecha_nacimiento'] ? 'Nacimiento: ' . mascota_info_e((new DateTimeImmutable((string) $mascotaActual['fecha_nacimiento']))->format('d/m/Y')) : 'Nacimiento no registrado' ?></span>
+                                </div>
+                            </div>
+
+                            <div class="caja-dato">
+                                <div class="icono-dato">
+                                    <i class="fa-solid fa-location-dot"></i>
+                                </div>
+                                <div class="contenido-dato">
+                                    <small>Ubicación</small>
+                                    <!-- PHP: ciudad -->
+                                    <strong><?= mascota_info_e($ciudadMascota) ?></strong>
+                                    <span><?= mascota_info_e($refugioMascota) ?></span>
+                                </div>
                             </div>
 
                         </div>
 
-                        <button class="btn-compartir" type="button" id="compartir-mascota">
-                            <i class="fa-solid fa-share-nodes"></i>
-                            Compartir
-                        </button>
 
-                    </div>
-
-
-
-                    <div class="rejilla-datos">
-
-                        <div class="caja-dato">
-                            <div class="icono-dato">
-                                <i class="fa-solid fa-paw"></i>
-                            </div>
-                            <div class="contenido-dato">
-                                <small>Raza</small>
-                                <!-- PHP: raza -->
-                                <strong><?= mascota_info_e($razaMascota) ?></strong>
-                            </div>
-                        </div>
-
-                        <div class="caja-dato">
-                            <div class="icono-dato">
-                                <i class="fa-solid fa-ruler-combined"></i>
-                            </div>
-                            <div class="contenido-dato">
-                                <small>Tamaño</small>
-                                <!-- PHP: tamaño / peso -->
-                                <strong><?= mascota_info_e($tamanoMascota) ?></strong>
-                                <span>Color: <?= mascota_info_e($mascotaActual['color'] ?? 'No registrado') ?></span>
-                            </div>
-                        </div>
-
-                        <div class="caja-dato">
-                            <div class="icono-dato">
-                                <i class="fa-regular fa-calendar"></i>
-                            </div>
-                            <div class="contenido-dato">
-                                <small>Edad</small>
-                                <!-- PHP: edad -->
-                                <strong><?= mascota_info_e($edadMascota) ?></strong>
-                                <span><?= $mascotaActual['fecha_nacimiento'] ? 'Nacimiento: ' . mascota_info_e((new DateTimeImmutable((string) $mascotaActual['fecha_nacimiento']))->format('d/m/Y')) : 'Nacimiento no registrado' ?></span>
-                            </div>
-                        </div>
-
-                        <div class="caja-dato">
-                            <div class="icono-dato">
-                                <i class="fa-solid fa-location-dot"></i>
-                            </div>
-                            <div class="contenido-dato">
-                                <small>Ubicación</small>
-                                <!-- PHP: ciudad -->
-                                <strong><?= mascota_info_e($ciudadMascota) ?></strong>
-                                <span><?= mascota_info_e($refugioMascota) ?></span>
-                            </div>
-                        </div>
-
-                    </div>
-
-
-                    <!-- =================================================
+                        <!-- =================================================
                          DESCRIPCIÓN + POR QUÉ ADOPTAR
                     ================================================== -->
-                    <div class="seccion-descripcion">
+                        <div class="seccion-descripcion">
 
-                        <div class="texto-desc">
+                            <div class="texto-desc">
 
-                            <div class="titulo-con-icono">
-                                <h3>Descripción</h3>
+                                <div class="titulo-con-icono">
+                                    <h3>Descripción</h3>
+                                </div>
+
+                                <!-- PHP: descripción de la BD -->
+                                <p>
+                                    <?= nl2br(mascota_info_e($descripcionMascota)) ?>
+                                </p>
+
+
                             </div>
 
-                            <!-- PHP: descripción de la BD -->
+
+                            <!-- Caja morada clara -->
+                            <aside class="caja-morada-clara">
+
+                                <h4>
+                                    <i class="fa-regular fa-heart"></i>
+                                    ¿Por qué adoptar a <?= mascota_info_e($nombreMascota) ?>?
+                                </h4>
+
+                                <ul>
+                                    <li>
+                                        <i class="fa-solid fa-check"></i>
+                                        <span>Su ficha está disponible para que conozcas su información registrada</span>
+                                    </li>
+
+                                    <li>
+                                        <i class="fa-solid fa-check"></i>
+                                        <span>El refugio podrá resolver tus dudas durante el proceso</span>
+                                    </li>
+
+                                    <li>
+                                        <i class="fa-solid fa-check"></i>
+                                        <span>La solicitud permite iniciar una evaluación responsable</span>
+                                    </li>
+
+                                    <li>
+                                        <i class="fa-solid fa-check"></i>
+                                        <span>Podrás compartir información sobre el hogar que le ofrecerías</span>
+                                    </li>
+
+                                    <li>
+                                        <i class="fa-solid fa-check"></i>
+                                        <span>Su disponibilidad puede cambiar mientras se revisan solicitudes</span>
+                                    </li>
+                                </ul>
+
+                            </aside>
+
+                        </div>
+
+                        <div class="caja-adopcion">
+
+                            <h2>¿Listo para cambiar su vida?</h2>
+
                             <p>
-                                <?= nl2br(mascota_info_e($descripcionMascota)) ?>
+                                <?= mascota_info_e($nombreMascota) ?> está esperando a una familia. Completa el formulario
+                                de adopción y nuestro equipo se pondrá en contacto contigo.
                             </p>
 
+                            <div class="botones-adopcion">
 
-                        </div>
+                                <?php if ($puedeSolicitar): ?>
+                                    <a href="solicitud_adopcion.php?mascota_id=<?= (int) $mascotaActual['mascota_id'] ?>"
+                                        class="boton-morado">
+                                        <i class="fa-solid fa-user-plus"></i>
+                                        Solicitar adopción
+                                    </a>
+                                <?php else: ?>
+                                    <span class="boton-morado boton-no-disponible" aria-disabled="true">Esta mascota no está
+                                        disponible</span>
+                                <?php endif; ?>
 
-
-                        <!-- Caja morada clara -->
-                        <aside class="caja-morada-clara">
-
-                            <h4>
-                                <i class="fa-regular fa-heart"></i>
-                                ¿Por qué adoptar a <?= mascota_info_e($nombreMascota) ?>?
-                            </h4>
-
-                            <ul>
-                                <li>
-                                    <i class="fa-solid fa-check"></i>
-                                    <span>Su ficha está disponible para que conozcas su información registrada</span>
-                                </li>
-
-                                <li>
-                                    <i class="fa-solid fa-check"></i>
-                                    <span>El refugio podrá resolver tus dudas durante el proceso</span>
-                                </li>
-
-                                <li>
-                                    <i class="fa-solid fa-check"></i>
-                                    <span>La solicitud permite iniciar una evaluación responsable</span>
-                                </li>
-
-                                <li>
-                                    <i class="fa-solid fa-check"></i>
-                                    <span>Podrás compartir información sobre el hogar que le ofrecerías</span>
-                                </li>
-
-                                <li>
-                                    <i class="fa-solid fa-check"></i>
-                                    <span>Su disponibilidad puede cambiar mientras se revisan solicitudes</span>
-                                </li>
-                            </ul>
-
-                        </aside>
-
-                    </div>
-
-                    <div class="caja-adopcion">
-
-                        <h2>¿Listo para cambiar su vida?</h2>
-
-                        <p>
-                            <?= mascota_info_e($nombreMascota) ?> está esperando a una familia. Completa el formulario
-                            de adopción y nuestro equipo se pondrá en contacto contigo.
-                        </p>
-
-                        <div class="botones-adopcion">
-
-                            <?php if ($puedeSolicitar): ?>
-                                <a href="solicitud_adopcion.php?mascota_id=<?= (int) $mascotaActual['mascota_id'] ?>" class="boton-morado">
-                                    <i class="fa-solid fa-user-plus"></i>
-                                    Solicitar adopción
+                                <a href="no_disponible.php?seccion=contacto" class="boton-borde">
+                                    <i class="fa-regular fa-comment"></i>
+                                    Tengo dudas
                                 </a>
-                            <?php else: ?>
-                                <span class="boton-morado boton-no-disponible" aria-disabled="true">Esta mascota no está disponible</span>
-                            <?php endif; ?>
 
-                            <a href="no_disponible.php?seccion=contacto" class="boton-borde">
-                                <i class="fa-regular fa-comment"></i>
-                                Tengo dudas
-                            </a>
+                            </div>
 
-                        </div>
+                            <div class="mensaje-seguridad">
+                                <i class="fa-solid fa-shield-heart"></i>
+                                <span>Proceso 100% seguro y responsable</span>
+                            </div>
 
-                        <div class="mensaje-seguridad">
-                            <i class="fa-solid fa-shield-heart"></i>
-                            <span>Proceso 100% seguro y responsable</span>
                         </div>
 
                     </div>
-
                 </div>
-            </div>
 
-        </section>
+            </section>
 
-        <section class="recomendados">
-            <div class="encabezado-recomendados">
-                <div class="huella">
-                    <div class="icono"><i class="fa-regular fa-heart" aria-hidden="true"></i></div>
-                    <h2>Otras mascotas que te pueden interesar</h2>
+            <section class="recomendados">
+                <div class="encabezado-recomendados">
+                    <div class="huella">
+                        <div class="icono"><i class="fa-regular fa-heart" aria-hidden="true"></i></div>
+                        <h2>Otras mascotas que te pueden interesar</h2>
+                    </div>
+                    <a href="../index.php#mascotas" class="ver-todas">Ver todas <i class="fa-solid fa-arrow-right"
+                            aria-hidden="true"></i></a>
                 </div>
-                <a href="../index.php#mascotas" class="ver-todas">Ver todas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-            </div>
-            <div class="contenedor-carrusel-recomendados">
-                <div class="rejilla-tarjetas">
-                    <?php if (!$recomendaciones): ?>
-                        <p class="sin-recomendaciones" role="status"><?= $errorConsultaRecomendaciones ? 'No se pudieron cargar otras mascotas en este momento.' : 'No hay otras mascotas disponibles en este momento.' ?></p>
-                    <?php else: ?>
-                        <?php foreach ($recomendaciones as $recomendacion): ?>
-                            <?php
+                <div class="contenedor-carrusel-recomendados">
+                    <div class="rejilla-tarjetas">
+                        <?php if (!$recomendaciones): ?>
+                            <p class="sin-recomendaciones" role="status">
+                                <?= $errorConsultaRecomendaciones ? 'No se pudieron cargar otras mascotas en este momento.' : 'No hay otras mascotas disponibles en este momento.' ?>
+                            </p>
+                        <?php else: ?>
+                            <?php foreach ($recomendaciones as $recomendacion): ?>
+                                <?php
                                 $idRecomendacion = (int) $recomendacion['mascota_id'];
                                 $nombreRecomendacion = trim((string) $recomendacion['nombre']);
                                 $estadoFavoritoRecomendacion = $estadosFavoritosFicha[$idRecomendacion] ?? ['marcado' => false, 'cantidad' => 0];
@@ -537,29 +573,47 @@ $estadoFavoritoFicha = $mascotaActual
                                 $razaRecomendacion = trim((string) ($recomendacion['raza'] ?? '')) ?: 'Raza no registrada';
                                 $tamanoRecomendacion = trim((string) ($recomendacion['tamano'] ?? '')) ?: 'Tamaño no registrado';
                                 $ciudadRecomendacion = trim((string) ($recomendacion['ciudad_refugio'] ?? '')) ?: 'Ubicación no registrada';
-                            ?>
-                            <article class="tarjeta" data-tarjeta-mascota>
-                                <div class="foto-tarjeta">
-                                    <a href="informacion_mascota.php?id=<?= $idRecomendacion ?>" aria-label="Ver información de <?= mascota_info_e($nombreRecomendacion) ?>">
-                                        <?php if ($fotoRecomendacion): ?><img src="<?= mascota_info_e($fotoRecomendacion) ?>" alt="Foto de <?= mascota_info_e($nombreRecomendacion) ?>"><?php else: ?><div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
-                                    </a>
-                                    <button class="boton-favorito-sm" type="button" data-favorito-mascota data-mascota-id="<?= $idRecomendacion ?>" data-marcado="<?= $estadoFavoritoRecomendacion['marcado'] ? '1' : '0' ?>" data-cantidad="<?= (int) $estadoFavoritoRecomendacion['cantidad'] ?>" data-autenticado="<?= $documentoUsuarioFicha !== '' ? '1' : '0' ?>" aria-pressed="<?= $estadoFavoritoRecomendacion['marcado'] ? 'true' : 'false' ?>" aria-label="Agregar <?= mascota_info_e($nombreRecomendacion) ?> a favoritos"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
-                                </div>
-                                <div class="cuerpo-tarjeta">
-                                    <h3><a href="informacion_mascota.php?id=<?= $idRecomendacion ?>"><?= mascota_info_e($nombreRecomendacion) ?></a></h3>
-                                    <p class="dato-tarjeta"><i class="fa-solid fa-paw" aria-hidden="true"></i><?= mascota_info_e($especieRecomendacion) ?><span>•</span><?= mascota_info_e(monpetEdadMascota($recomendacion['fecha_nacimiento'] ?? null)) ?></p>
-                                    <p class="dato-tarjeta"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><?= mascota_info_e($ciudadRecomendacion) ?></p>
-                                    <p class="dato-tarjeta"><i class="fa-solid fa-ruler-combined" aria-hidden="true"></i><?= mascota_info_e($razaRecomendacion) ?> · <?= mascota_info_e($tamanoRecomendacion) ?></p>
-                                </div>
-                            </article>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
+                                ?>
+                                <article class="tarjeta" data-tarjeta-mascota>
+                                    <div class="foto-tarjeta">
+                                        <a href="informacion_mascota.php?id=<?= $idRecomendacion ?>"
+                                            aria-label="Ver información de <?= mascota_info_e($nombreRecomendacion) ?>">
+                                            <?php if ($fotoRecomendacion): ?><img src="<?= mascota_info_e($fotoRecomendacion) ?>"
+                                                    alt="Foto de <?= mascota_info_e($nombreRecomendacion) ?>"><?php else: ?>
+                                                <div class="foto-mascota-vacia" role="img" aria-label="Mascota sin fotografía"><i
+                                                        class="fa-solid fa-paw" aria-hidden="true"></i></div><?php endif; ?>
+                                        </a>
+                                        <button class="boton-favorito-sm" type="button" data-favorito-mascota
+                                            data-mascota-id="<?= $idRecomendacion ?>"
+                                            data-marcado="<?= $estadoFavoritoRecomendacion['marcado'] ? '1' : '0' ?>"
+                                            data-cantidad="<?= (int) $estadoFavoritoRecomendacion['cantidad'] ?>"
+                                            data-autenticado="<?= $documentoUsuarioFicha !== '' ? '1' : '0' ?>"
+                                            aria-pressed="<?= $estadoFavoritoRecomendacion['marcado'] ? 'true' : 'false' ?>"
+                                            aria-label="Agregar <?= mascota_info_e($nombreRecomendacion) ?> a favoritos"><i
+                                                class="fa-regular fa-heart" aria-hidden="true"></i></button>
+                                    </div>
+                                    <div class="cuerpo-tarjeta">
+                                        <h3><a
+                                                href="informacion_mascota.php?id=<?= $idRecomendacion ?>"><?= mascota_info_e($nombreRecomendacion) ?></a>
+                                        </h3>
+                                        <p class="dato-tarjeta"><i class="fa-solid fa-paw"
+                                                aria-hidden="true"></i><?= mascota_info_e($especieRecomendacion) ?><span>•</span><?= mascota_info_e(monpetEdadMascota($recomendacion['fecha_nacimiento'] ?? null)) ?>
+                                        </p>
+                                        <p class="dato-tarjeta"><i class="fa-solid fa-location-dot"
+                                                aria-hidden="true"></i><?= mascota_info_e($ciudadRecomendacion) ?></p>
+                                        <p class="dato-tarjeta"><i class="fa-solid fa-ruler-combined"
+                                                aria-hidden="true"></i><?= mascota_info_e($razaRecomendacion) ?> ·
+                                            <?= mascota_info_e($tamanoRecomendacion) ?></p>
+                                    </div>
+                                </article>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-            <?php endif; ?>
-</main>
+        <?php endif; ?>
+    </main>
     <footer class="footer-legal-minimo" aria-label="Información legal de MonPet">
         <div class="footer-legal-minimo__contenedor">
             <p>© <?= date('Y') ?> MonPet. Todos los derechos reservados.</p>

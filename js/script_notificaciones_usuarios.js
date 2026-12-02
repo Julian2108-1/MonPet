@@ -36,10 +36,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateCounts() {
-    const unread = cards.filter((card) => !readIds.has(card.dataset.id)).length;
-    const read = cards.length - unread;
+    const enabledCards = cards.filter((card) => preferences[card.dataset.category] !== false);
+    const unread = enabledCards.filter((card) => !readIds.has(card.dataset.id)).length;
+    const read = enabledCards.length - unread;
     document.querySelectorAll(".tab-count").forEach((count, index) => {
-      count.textContent = String([cards.length, unread, read][index] || 0);
+      count.textContent = String([enabledCards.length, unread, read][index] || 0);
     });
     document.querySelectorAll("#header-unread-count, .sidebar-unread-count").forEach((count) => {
       count.textContent = String(unread);
@@ -53,13 +54,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let visible = 0;
     cards.forEach((card) => {
       const isRead = readIds.has(card.dataset.id);
+      const enabled = preferences[card.dataset.category] !== false;
       card.classList.toggle("unread", !isRead);
       const toggle = card.querySelector(".notification-read-toggle");
       toggle?.setAttribute("aria-label", isRead ? "Marcar notificación como no leída" : "Marcar notificación como leída");
       toggle?.setAttribute("aria-pressed", String(isRead));
-      const matches = activeFilter === "all"
+      const matches = enabled && (activeFilter === "all"
         || (activeFilter === "unread" && !isRead)
-        || (activeFilter === "read" && isRead);
+        || (activeFilter === "read" && isRead));
       card.hidden = !matches;
       if (matches) visible += 1;
     });
@@ -90,9 +92,19 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   cards.forEach((card) => {
+    card.tabIndex = 0;
+    card.setAttribute("role", "link");
     card.addEventListener("click", (event) => {
       if (event.target.closest("a, button")) return;
       markRead(card);
+      const destination = card.dataset.href;
+      if (destination) window.location.href = destination;
+    });
+    card.addEventListener("keydown", (event) => {
+      if (event.target !== card || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      markRead(card);
+      if (card.dataset.href) window.location.href = card.dataset.href;
     });
   });
 
@@ -121,6 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (error) {
         if (status) status.textContent = "No se pudieron guardar las preferencias en este navegador.";
       }
+      render();
     });
   });
 

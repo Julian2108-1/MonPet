@@ -2,6 +2,33 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+$documentoReportesUsuario = trim((string) ($_SESSION['documento_usuario'] ?? ''));
+if ($documentoReportesUsuario === '') {
+    header('Location: iniciar_sesion.php');
+    exit;
+}
+require_once __DIR__ . '/../db/conexion.php';
+require_once __DIR__ . '/../includes/reportes_datos.php';
+require_once __DIR__ . '/../includes/mascotas_vista.php';
+$reportesUsuario = [];
+$errorReportesUsuario = false;
+try {
+    $reportesUsuario = monpetCargarReportes($conexion, $documentoReportesUsuario);
+} catch (Throwable $error) {
+    error_log('MonPet mis reportes: ' . $error->getMessage());
+    $errorReportesUsuario = true;
+}
+$normalizarEstadoReporte = static function ($estado): string {
+    $estado = strtolower(trim((string) $estado));
+    return strtr($estado, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+};
+$conteosEstadosReporte = ['pendiente' => 0, 'revision' => 0, 'proceso' => 0, 'resuelto' => 0, 'cerrado' => 0];
+foreach ($reportesUsuario as $reporteUsuario) {
+    $estadoNormalizado = $normalizarEstadoReporte($reporteUsuario['estado']);
+    foreach (array_keys($conteosEstadosReporte) as $estadoClave) {
+        if (strpos($estadoNormalizado, $estadoClave) !== false) { $conteosEstadosReporte[$estadoClave]++; break; }
+    }
+}
 $monpetTieneSesionPagina = trim((string) ($_SESSION['documento_usuario'] ?? '')) !== '';
 $monpetNombrePerfil = trim((string) ($_SESSION['nombres'] ?? '') . ' ' . (string) ($_SESSION['apellidos'] ?? ''));
 if ($monpetNombrePerfil === '') {
@@ -169,44 +196,50 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
                 <!-- Filtros -->
                 <div class="barra-filtros-reportes">
                     <div class="filtros-estado-reportes">
-                        <button class="filtro-reporte activo">
+                        <button type="button" class="filtro-reporte activo" data-filtro-estado="">
                             <i class="fa-regular fa-file-lines"></i>
                             Todos
-                            <span>6</span>
+                            <span><?= count($reportesUsuario) ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="pendiente">
+                            <i class="fa-solid fa-circle indicador-revision"></i>
+                            Pendientes
+                            <span><?= (int) $conteosEstadosReporte['pendiente'] ?></span>
+                        </button>
+
+                        <button type="button" class="filtro-reporte" data-filtro-estado="revision">
                             <i class="fa-solid fa-circle indicador-revision"></i>
                             En revisión
-                            <span>2</span>
+                            <span><?= (int) $conteosEstadosReporte['revision'] ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="proceso">
                             <i class="fa-solid fa-circle indicador-proceso"></i>
                             En proceso
-                            <span>2</span>
+                            <span><?= (int) $conteosEstadosReporte['proceso'] ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="resuelto">
                             <i class="fa-solid fa-circle indicador-resuelto"></i>
                             Resueltos
-                            <span>1</span>
+                            <span><?= (int) $conteosEstadosReporte['resuelto'] ?></span>
                         </button>
 
-                        <button class="filtro-reporte">
+                        <button type="button" class="filtro-reporte" data-filtro-estado="cerrado">
                             <i class="fa-solid fa-circle indicador-cerrado"></i>
                             Cerrados
-                            <span>1</span>
+                            <span><?= (int) $conteosEstadosReporte['cerrado'] ?></span>
                         </button>
                     </div>
 
                     <div class="herramientas-busqueda-reportes">
                         <div class="campo-busqueda-reportes">
                             <i class="fa-solid fa-magnifying-glass"></i>
-                            <input type="text" placeholder="Buscar en mis reportes...">
+                            <input type="search" id="buscarMisReportes" placeholder="Buscar en mis reportes...">
                         </div>
 
-                        <select class="selector-orden-reportes">
+                        <select class="selector-orden-reportes" id="ordenMisReportes">
                             <option>Más recientes</option>
                             <option>Más antiguos</option>
                             <option>Estado</option>
@@ -214,142 +247,53 @@ $monpetEscaparPerfil = static fn($valor): string => htmlspecialchars((string) $v
                     </div>
                 </div>
 
-                <div class="listado-reportes">
-                    <!-- REPORTE 1 -->
-                    <article class="fila-reporte">
-                        <div class="imagen-reporte">
-                            <img src="../img/buddy.jpg" alt="Mascota perdida">
-                        </div>
-
-                        <div class="icono-tipo-reporte reporte-perdida">
-                            <i class="fa-solid fa-paw"></i>
-                        </div>
-
-                        <div class="informacion-principal-reporte">
-                            <h2>Mascota perdida</h2>
-                            <p>Se perdió en el parque principal de Soacha.</p>
-                            <div class="datos-reporte">
-                                <span>
-                                    <i class="fa-solid fa-location-dot"></i>
-                                    Soacha, Cundinamarca
-                                </span>
-
-                                <span>
-                                    <i class="fa-regular fa-calendar"></i>
-                                    28 de julio de 2026 · 10:30 a. m.
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="estado-reporte estado-en-revision">
-                            <span class="etiqueta-estado-reporte">
-                                <i class="fa-regular fa-clock"></i>
-                                En revisión
-                            </span>
-                            <p>Hemos recibido tu reporte y está siendo revisado por nuestro equipo.</p>
-                        </div>
-
-                        <div class="acciones-reporte">
-                            <a href="../paginas/reportes_detalles.php" class="boton-ver-detalles">Ver detalles</a>
-                            <button class="boton-mas-opciones" aria-label="Más opciones">
-                                <i class="fa-solid fa-ellipsis-vertical"></i>
-                            </button>
-                        </div>
-                    </article>
-
-                    <!-- REPORTE 2 -->
-                    <article class="fila-reporte">
-                        <div class="imagen-reporte">
-                            <img src="../img/perro-reporte-2.jpg" alt="Mascota abandonada">
-                        </div>
-
-                        <div class="icono-tipo-reporte reporte-abandono">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                        </div>
-
-                        <div class="informacion-principal-reporte">
-                            <h2>Mascota abandonada</h2>
-                            <p>Perro abandonado en la vía principal.</p>
-
-                            <div class="datos-reporte">
-                                <span>
-                                    <i class="fa-solid fa-location-dot"></i>
-                                    Madrid, Cundinamarca
-                                </span>
-
-                                <span>
-                                    <i class="fa-regular fa-calendar"></i>
-                                    20 de julio de 2026 · 08:40 a. m.
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="estado-reporte estado-en-proceso">
-                            <span class="etiqueta-estado-reporte">
-                                <i class="fa-solid fa-arrows-rotate"></i>
-                                En proceso
-                            </span>
-                            <p>Nuestro equipo ya está investigando el caso.Gracias por tu reporte.</p>
-                        </div>
-
-                        <div class="acciones-reporte">
-                            <a href="../paginas/reportes_detalles.php" class="boton-ver-detalles">Ver detalles</a>
-                            <button class="boton-mas-opciones" aria-label="Más opciones">
-                                <i class="fa-solid fa-ellipsis-vertical"></i>
-                            </button>
-                        </div>
-                    </article>
-
-
-                    <!-- REPORTE 3 -->
-                    <article class="fila-reporte">
-                        <div class="imagen-reporte">
-                            <img src="../img/perro-reporte-3.jpg" alt="Mascota encontrada">
-                        </div>
-
-                        <div class="icono-tipo-reporte reporte-resuelto">
-                            <i class="fa-regular fa-circle-check"></i>
-                        </div>
-
-                        <div class="informacion-principal-reporte">
-                            <h2>Mascota encontrada</h2>
-                            <p>Encontré este perrito deambulando solo.</p>
-
-                            <div class="datos-reporte">
-                                <span>
-                                    <i class="fa-solid fa-location-dot"></i>
-                                    Mosquera, Cundinamarca
-                                </span>
-
-                                <span>
-                                    <i class="fa-regular fa-calendar"></i>
-                                    15 de julio de 2026 · 11:20 a. m.
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="estado-reporte estado-resuelto">
-                            <span class="etiqueta-estado-reporte">
-                                <i class="fa-regular fa-circle-check"></i>
-                                Resuelto
-                            </span>
-                            <p>El caso fue resuelto. ¡Gracias por ayudarnos a reunirlo con su familia!</p>
-                        </div>
-
-                        <div class="acciones-reporte">
-                            <a href="../paginas/reportes_detalles.php" class="boton-ver-detalles">Ver detalles</a>
-                            <button class="boton-mas-opciones" aria-label="Más opciones">
-                                <i class="fa-solid fa-ellipsis-vertical"></i>
-                            </button>
-                        </div>
-                    </article>
-
+                <div class="listado-reportes" id="listadoMisReportes">
+  <?php if (!$reportesUsuario): ?>
+    <p class="fila-reporte" role="status"><?= $errorReportesUsuario ? 'No se pudieron cargar tus reportes en este momento.' : 'Todavía no has creado reportes.' ?></p>
+  <?php else: ?>
+    <?php foreach ($reportesUsuario as $reporteUsuario): ?>
+      <?php
+        $tipoReporteUsuario = strtolower(trim((string) $reporteUsuario['tipo']));
+        $estadoReporteUsuario = $normalizarEstadoReporte($reporteUsuario['estado']);
+        $claseEstadoUsuario = strpos($estadoReporteUsuario, 'proceso') !== false ? 'estado-en-proceso' : (strpos($estadoReporteUsuario, 'resuelto') !== false ? 'estado-resuelto' : (strpos($estadoReporteUsuario, 'cerrado') !== false ? 'estado-cerrado' : 'estado-en-revision'));
+        $claseTipoUsuario = strpos($tipoReporteUsuario, 'perdid') !== false ? 'reporte-perdida' : (strpos($tipoReporteUsuario, 'abandon') !== false ? 'reporte-abandono' : 'reporte-resuelto');
+        $iconoTipoUsuario = strpos($tipoReporteUsuario, 'abandon') !== false ? 'fa-triangle-exclamation' : (strpos($tipoReporteUsuario, 'encontr') !== false ? 'fa-circle-check' : 'fa-paw');
+        $fotoReporteUsuario = monpetUrlFotoMascota((string) $reporteUsuario['foto'], '../');
+        $fechaReporteUsuario = $reporteUsuario['fecha_reporte'] ?: $reporteUsuario['fecha_creacion'];
+        $fechaReporteUsuarioTimestamp = strtotime((string) $fechaReporteUsuario);
+      ?>
+      <?php $creadoReporteUsuarioTimestamp = strtotime((string) $reporteUsuario['fecha_creacion']); ?>
+      <article class="fila-reporte" data-estado="<?= $monpetEscaparPerfil($estadoReporteUsuario) ?>" data-tipo="<?= $monpetEscaparPerfil($tipoReporteUsuario) ?>" data-ubicacion="<?= $monpetEscaparPerfil($reporteUsuario['ubicacion']) ?>" data-creado="<?= $creadoReporteUsuarioTimestamp !== false ? $creadoReporteUsuarioTimestamp : 0 ?>" data-busqueda="<?= $monpetEscaparPerfil($reporteUsuario['titulo'] . ' ' . $reporteUsuario['descripcion'] . ' ' . $reporteUsuario['ubicacion']) ?>">
+        <div class="imagen-reporte">
+          <?php if ($fotoReporteUsuario): ?><img src="<?= $monpetEscaparPerfil($fotoReporteUsuario) ?>" alt="Foto adjunta al reporte"><?php else: ?><span aria-label="Reporte sin fotografía"><i class="fa-solid fa-paw" aria-hidden="true"></i></span><?php endif; ?>
+        </div>
+        <div class="icono-tipo-reporte <?= $claseTipoUsuario ?>"><i class="fa-solid <?= $iconoTipoUsuario ?>" aria-hidden="true"></i></div>
+        <div class="informacion-principal-reporte">
+          <h2><?= $monpetEscaparPerfil($reporteUsuario['titulo']) ?></h2>
+          <p><?= $monpetEscaparPerfil($reporteUsuario['descripcion']) ?></p>
+          <div class="datos-reporte">
+            <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i><?= $monpetEscaparPerfil($reporteUsuario['ubicacion'] ?: 'Ubicación no registrada') ?></span>
+            <span><i class="fa-regular fa-calendar" aria-hidden="true"></i><?= $fechaReporteUsuarioTimestamp !== false ? $monpetEscaparPerfil(date('d/m/Y H:i', $fechaReporteUsuarioTimestamp)) : 'Fecha no disponible' ?></span>
+          </div>
+        </div>
+        <div class="estado-reporte <?= $claseEstadoUsuario ?>">
+          <span class="etiqueta-estado-reporte"><?= $monpetEscaparPerfil($reporteUsuario['estado'] ?: 'Pendiente') ?></span>
+          <p>Estado registrado para este reporte.</p>
+        </div>
+        <div class="acciones-reporte">
+          <a href="reportes_detalles.php?id=<?= (int) $reporteUsuario['id'] ?>" class="boton-ver-detalles">Ver detalles</a>
+        </div>
+      </article>
+    <?php endforeach; ?>
+  <?php endif; ?>
                 </div>
             </section>
         </main>
     </div>
 
 <?php require __DIR__ . '/../includes/footer_monpet.php'; ?>
+
+<script src="../js/reportes_comunidad.js" defer></script>
 
 </body>
 </html>

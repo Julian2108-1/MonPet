@@ -7,6 +7,36 @@ if ($documentoUsuario === '') {
   header('Location: iniciar_sesion.php');
   exit;
 }
+require_once __DIR__ . '/../db/conexion.php';
+$notificacionesUsuario = [];
+$errorNotificaciones = false;
+try {
+  $consultaNotificaciones = $conexion->prepare("SELECT categoria, referencia, titulo, detalle, fecha, imagen FROM (
+      SELECT 'adoption' AS categoria, s.soli_adopcion_id AS referencia,
+             CONCAT('Solicitud de adopción ', COALESCE(s.estado, 'pendiente')) AS titulo,
+             CONCAT('Para ', COALESCE(m.nombre, 'mascota')) AS detalle, s.fecha_solicitud AS fecha, m.foto AS imagen
+      FROM solicitud_adopcion s LEFT JOIN mascota m ON m.mascota_id = s.mascota_id WHERE s.documento_usuario = ?
+      UNION ALL
+      SELECT 'reports', r.reporte_id, CONCAT('Reporte ', COALESCE(r.estado, 'pendiente')),
+             COALESCE(r.titulo, r.tipo_reporte), r.fecha_creacion, r.foto
+      FROM reporte r WHERE r.documento_usuario = ?
+      UNION ALL
+      SELECT 'reminders', m.mascota_id, CONCAT('Guardaste a ', m.nombre, ' en tus favoritos'),
+             CONCAT('Revisa la ficha de ', m.nombre), f.fecha_me_gusta, m.foto
+      FROM mascota_favorito f INNER JOIN mascota m ON m.mascota_id = f.mascota_id WHERE f.documento_usuario = ?
+  ) AS eventos ORDER BY fecha DESC LIMIT 100");
+  $consultaNotificaciones->bind_param('sss', $documentoUsuario, $documentoUsuario, $documentoUsuario);
+  $consultaNotificaciones->execute();
+  $consultaNotificaciones->bind_result($categoriaNotificacion, $referenciaNotificacion, $tituloNotificacion, $detalleNotificacion, $fechaNotificacion, $imagenNotificacion);
+  while ($consultaNotificaciones->fetch()) {
+    $notificacionesUsuario[] = ['categoria' => $categoriaNotificacion, 'id' => (int) $referenciaNotificacion, 'titulo' => $tituloNotificacion, 'detalle' => $detalleNotificacion, 'fecha' => $fechaNotificacion, 'imagen' => $imagenNotificacion];
+  }
+  $consultaNotificaciones->close();
+} catch (Throwable $error) {
+  error_log('MonPet notificaciones: ' . $error->getMessage());
+  $errorNotificaciones = true;
+}
+$escaparNotificacion = static fn($dato): string => htmlspecialchars((string) ($dato ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $monpetNombreUsuario = trim((string) ($_SESSION['nombres'] ?? '') . ' ' . (string) ($_SESSION['apellidos'] ?? ''));
 $nombreUsuario = $monpetNombreUsuario;
 ?>
@@ -71,69 +101,37 @@ $nombreUsuario = $monpetNombreUsuario;
           <section class="notifications-panel" id="notifications-list">
             <div class="notification-tabs" role="tablist" aria-label="Filtrar notificaciones">
               <button class="notification-tab active" type="button" role="tab" aria-selected="true"
-                data-filter="all">Todas <span class="tab-count">5</span></button>
+                data-filter="all">Todas <span class="tab-count"><?= count($notificacionesUsuario) ?></span></button>
               <button class="notification-tab" type="button" role="tab" aria-selected="false" data-filter="unread">Sin
-                leer <span class="tab-count">5</span></button>
+                leer <span class="tab-count"><?= count($notificacionesUsuario) ?></span></button>
               <button class="notification-tab" type="button" role="tab" aria-selected="false" data-filter="read">Leídas
-                <span class="tab-count">0</span></button>
+                <span class="tab-count" data-count="read">0</span></button>
             </div>
             <div class="notification-list" id="notification-list" aria-live="polite">
-              <article class="notification-card unread" data-id="adoption-luna" data-category="adoption">
-                <span class="notification-icon purple"><i class="fa-solid fa-paw" aria-hidden="true"></i></span>
-                <div class="notification-copy">
-                  <div class="notification-title-line"><span class="unread-dot" aria-hidden="true"></span>
-                    <h2>¡Tu solicitud para adoptar a Luna ha sido aprobada!</h2><time datetime="2026-11-24T08:30">Hace
-                      30 min</time>
-                  </div>
-                  <p>Felicidades. Nuestro equipo se pondrá en contacto contigo para los siguientes pasos.</p>
-                </div><i class="fa-solid fa-chevron-right notification-chevron" aria-hidden="true"></i>
-              </article>
-              <article class="notification-card unread" id="report-015" data-id="report-015" data-category="reports">
-                <span class="notification-icon green"><i class="fa-solid fa-shield-dog" aria-hidden="true"></i></span>
-                <div class="notification-copy">
-                  <div class="notification-title-line"><span class="unread-dot" aria-hidden="true"></span>
-                    <h2>Tu reporte #RPT-2026-015 está en proceso</h2><time datetime="2026-11-24T06:30">Hace 2
-                      horas</time>
-                  </div>
-                  <p>Hemos asignado tu reporte a nuestro equipo. Te mantendremos informado.</p>
-                </div><i class="fa-solid fa-chevron-right notification-chevron" aria-hidden="true"></i>
-              </article>
-              <article class="notification-card unread" id="adoption-event" data-id="adoption-event"
-                data-category="events">
-                <span class="notification-icon amber"><i class="fa-solid fa-calendar-days"
-                    aria-hidden="true"></i></span>
-                <div class="notification-copy">
-                  <div class="notification-title-line"><span class="unread-dot" aria-hidden="true"></span>
-                    <h2>Nueva jornada de adopción cerca de ti</h2><time datetime="2026-11-23T10:15">Ayer, 10:15 a.
-                      m.</time>
-                  </div>
-                  <p>Este sábado habrá una jornada de adopción en el Parque La Floresta. ¡Te esperamos!</p>
-                </div><i class="fa-solid fa-chevron-right notification-chevron" aria-hidden="true"></i>
-              </article>
-              <article class="notification-card unread" data-id="favorite-buddy" data-category="reminders">
-                <span class="notification-icon pink"><i class="fa-solid fa-heart" aria-hidden="true"></i></span>
-                <div class="notification-copy">
-                  <div class="notification-title-line"><span class="unread-dot" aria-hidden="true"></span>
-                    <h2>Buddy fue guardado en tus favoritos</h2><time datetime="2026-11-23T08:45">Ayer, 08:45 a.
-                      m.</time>
-                  </div>
-                  <p>No olvides que puedes enviar tu solicitud de adopción cuando estés lista.</p>
-                </div><i class="fa-solid fa-chevron-right notification-chevron" aria-hidden="true"></i>
-              </article>
-              <article class="notification-card unread" id="message-huellitas" data-id="message-huellitas"
-                data-category="messages">
-                <span class="notification-icon blue"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span>
-                <div class="notification-copy">
-                  <div class="notification-title-line"><span class="unread-dot" aria-hidden="true"></span>
-                    <h2>Mensaje nuevo de Refugio Huellitas</h2><time datetime="2026-11-22T18:20">22 nov, 06:20 p.
-                      m.</time>
-                  </div>
-                  <p>Gracias por tu interés en Max. ¿Podemos agendar una visita?</p>
-                </div><i class="fa-solid fa-chevron-right notification-chevron" aria-hidden="true"></i>
-              </article>
-            </div>
-            <p class="notification-empty" id="notification-empty" hidden>No hay notificaciones en esta categoría.</p>
-            <p class="notifications-end" id="notifications-end">No hay más notificaciones <i class="fa-solid fa-heart"
+  <?php foreach ($notificacionesUsuario as $notificacion): ?>
+    <?php
+      $categoria = (string) $notificacion['categoria'];
+      $rutaNotificacion = $categoria === 'adoption'
+        ? 'detalle_solicitud.php?id=' . (int) $notificacion['id']
+        : ($categoria === 'reports' ? 'reportes_detalles.php?id=' . (int) $notificacion['id'] : 'informacion_mascota.php?id=' . (int) $notificacion['id']);
+      $iconoNotificacion = $categoria === 'adoption' ? 'fa-paw' : ($categoria === 'reports' ? 'fa-shield-dog' : 'fa-heart');
+      $colorNotificacion = $categoria === 'adoption' ? 'purple' : ($categoria === 'reports' ? 'green' : 'pink');
+      $fechaNotificacionTimestamp = strtotime((string) $notificacion['fecha']);
+    ?>
+    <article class="notification-card unread" data-id="<?= $escaparNotificacion($categoria . '-' . $notificacion['id']) ?>" data-category="<?= $escaparNotificacion($categoria) ?>" data-href="<?= $escaparNotificacion($rutaNotificacion) ?>">
+      <span class="notification-icon <?= $colorNotificacion ?>"><i class="fa-solid <?= $iconoNotificacion ?>" aria-hidden="true"></i></span>
+      <div class="notification-copy">
+        <div class="notification-title-line"><span class="unread-dot" aria-hidden="true"></span>
+          <h2><?= $escaparNotificacion($notificacion['titulo']) ?></h2>
+          <time<?= $fechaNotificacionTimestamp !== false ? ' datetime="' . $escaparNotificacion(date(DATE_ATOM, $fechaNotificacionTimestamp)) . '"' : '' ?>><?= $fechaNotificacionTimestamp !== false ? $escaparNotificacion(date('d/m/Y H:i', $fechaNotificacionTimestamp)) : 'Fecha no disponible' ?></time>
+        </div>
+        <p><?= $escaparNotificacion($notificacion['detalle']) ?></p>
+      </div>
+      <i class="fa-solid fa-chevron-right notification-chevron" aria-hidden="true"></i>
+    </article>
+  <?php endforeach; ?></div>
+            <p class="notification-empty" id="notification-empty" hidden><?php if ($errorNotificaciones): ?>No se pudieron cargar tus eventos en este momento.<?php else: ?>No hay eventos recientes de adopción, reportes o favoritos.<?php endif; ?></p>
+            <p class="notifications-end" id="notifications-end">Se muestran eventos derivados de adopciones, reportes y favoritos <i class="fa-solid fa-heart"
                 aria-hidden="true"></i></p>
           </section>
         </div>
@@ -147,26 +145,11 @@ $nombreUsuario = $monpetNombreUsuario;
               </div>
             </div>
             <div class="settings-options">
-              <label class="setting-row"><span><i class="fa-solid fa-heart" aria-hidden="true"></i>Solicitudes de
-                  adopción</span><input type="checkbox" data-setting="adoption" checked><span class="switch"
-                  aria-hidden="true"></span></label>
-              <label class="setting-row"><span><i class="fa-solid fa-shield-dog" aria-hidden="true"></i>Mis
-                  reportes</span><input type="checkbox" data-setting="reports" checked><span class="switch"
-                  aria-hidden="true"></span></label>
-              <label class="setting-row"><span><i class="fa-solid fa-envelope"
-                    aria-hidden="true"></i>Mensajes</span><input type="checkbox" data-setting="messages" checked><span
-                  class="switch" aria-hidden="true"></span></label>
-              <label class="setting-row"><span><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>Jornadas y
-                  eventos</span><input type="checkbox" data-setting="events" checked><span class="switch"
-                  aria-hidden="true"></span></label>
-              <label class="setting-row"><span><i class="fa-solid fa-bell"
-                    aria-hidden="true"></i>Recordatorios</span><input type="checkbox" data-setting="reminders"
-                  checked><span class="switch" aria-hidden="true"></span></label>
-              <label class="setting-row"><span><i class="fa-solid fa-bullhorn" aria-hidden="true"></i>Novedades de
-                  MonPet</span><input type="checkbox" data-setting="news" checked><span class="switch"
-                  aria-hidden="true"></span></label>
-            </div>
-            <p class="settings-saved" id="settings-saved" role="status" aria-live="polite"></p>
+  <label class="setting-row"><span><i class="fa-solid fa-heart" aria-hidden="true"></i>Solicitudes de adopción</span><input type="checkbox" data-setting="adoption" checked><span class="switch" aria-hidden="true"></span></label>
+  <label class="setting-row"><span><i class="fa-solid fa-shield-dog" aria-hidden="true"></i>Mis reportes</span><input type="checkbox" data-setting="reports" checked><span class="switch" aria-hidden="true"></span></label>
+  <label class="setting-row"><span><i class="fa-solid fa-bell" aria-hidden="true"></i>Favoritos</span><input type="checkbox" data-setting="reminders" checked><span class="switch" aria-hidden="true"></span></label>
+</div>
+            <p class="settings-saved" id="settings-saved" role="status" aria-live="polite">Los eventos se derivan de MySQL; el estado de lectura y estas preferencias se guardan solo en este navegador.</p>
           </section>
           <section class="notifications-promo">
             <div class="promo-visual"><img
